@@ -102,14 +102,32 @@ double Bench(bool twoBranches, bool socCurves, std::size_t n)
 
 }  // namespace
 
+// A timing on a loaded machine is noisy in one direction only: interference
+// adds time, never removes it. The minimum over repetitions is therefore the
+// least-biased estimate of the cost itself, and it is what varies least
+// between runs -- which matters because these figures are quoted in a paper
+// and checked against it.
+double BestOf(bool twoBranches, bool socCurves, std::size_t n, int reps)
+{
+  double best = 1e300;
+  for (int r = 0; r < reps; ++r)
+  {
+    const double t = Bench(twoBranches, socCurves, n);
+    if (t < best)
+      best = t;
+  }
+  return best;
+}
+
 int main()
 {
-  const std::size_t n = 20000000;
-  const double base = Bench(false, false, n);
-  const double two = Bench(true, false, n);
-  const double curves = Bench(true, true, n);
+  const std::size_t n = 5000000;
+  const int reps = 15;
+  const double base = BestOf(false, false, n, reps);
+  const double two = BestOf(true, false, n, reps);
+  const double curves = BestOf(true, true, n, reps);
 
-  std::printf("EscModel::Step, mean over %zu calls\n", n);
+  std::printf("EscModel::Step, best of %d runs of %zu calls\n", reps, n);
   std::printf("  1 RC branch, scalar R0/R1        %7.2f ns\n", base);
   std::printf("  2 RC branches, scalar R0/R1      %7.2f ns\n", two);
   std::printf("  2 RC branches, R0(z)/R1(z)       %7.2f ns\n", curves);

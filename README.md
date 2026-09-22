@@ -130,12 +130,15 @@ different axis.
 
 | Configuration | ns per `Step()` |
 |---|---|
-| 1 RC branch, scalar R0/R1 | 33.3 |
-| 2 RC branches | 39.1 |
-| 2 RC branches + R0(z)/R1(z) splines | 51.5 |
+| 1 RC branch, scalar R0/R1 | 32 |
+| 2 RC branches | 38 |
+| 2 RC branches + R0(z)/R1(z) splines | 51 |
 
 344 bytes per model instance. In the worst configuration that is 0.005 % of a 1 ms physics
-step, measured on an AMD Ryzen 5 7535HS.
+step, measured on an AMD Ryzen 5 7535HS. These are the best of fifteen runs of five million
+calls each: a timing is noisy in one direction only, so the minimum is the least-biased
+estimate. Expect a few percent of run-to-run variation, which is why they are quoted to two
+significant figures.
 
 ## How much better than the stock plugin?
 
@@ -281,8 +284,8 @@ See `worlds/ecm_battery_demo.sdf` for a complete working example.
   following Plett 2015 Chapter 2). This plugin is the **live, in-simulation** version of that
   same model.
 - Built to attach to any Gazebo model — including `aerostack2`'s `quadrotor_cvar_racing` and
-  `x500`, neither of which ship with any battery plugin (verified by inspecting their SDF —
-  see `Dron_Racing_UPM/02_OTROS_REPOS_Y_GAPS.md`).
+  `x500`, neither of which ship with any battery plugin (verified by inspecting their SDF
+  descriptions at `aerostack2` commit `d8b150a`, 31 August 2026).
 - Gazebo integration scaffolding (Configure/PreUpdate/Update/PostUpdate, `common::Battery`
   consumer bookkeeping, `BatterySoC` component, `BatteryState` topic) follows the structure of
   Gazebo Sim's own `LinearBatteryPlugin.cc` (Apache-2.0, Open Source Robotics Foundation) — the

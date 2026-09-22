@@ -1,189 +1,189 @@
 {
   "dynamic.advantage_max_x": {
     "note": "Eq. (1) RMSE divided by ECM RMSE, per profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 0.943299
   },
   "dynamic.advantage_min_x": {
     "note": "Eq. (1) RMSE divided by ECM RMSE, per profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 0.841239
   },
   "dynamic.advantage_oracle_max_x": {
     "note": "Eq. (1) over ECM with oracle capacity, per profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 1.176892
   },
   "dynamic.advantage_oracle_min_x": {
     "note": "Eq. (1) over ECM with oracle capacity, per profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 1.034276
   },
   "dynamic.bias_max_mv": {
     "note": "mean signed error, oracle capacity; positive = model reads high",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 46.963153
   },
   "dynamic.bias_min_mv": {
     "note": "mean signed error, oracle capacity; positive = model reads high",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": -3.106684
   },
   "dynamic.debiased_advantage_max_x": {
     "note": "linear over ECM with each model's own mean error removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 1.136718
   },
   "dynamic.debiased_advantage_min_x": {
     "note": "linear over ECM with each model's own mean error removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 0.887215
   },
   "dynamic.ecm_oracle_rmse_max_mv": {
     "note": "ECM, open loop, capacity taken from the scored profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 70.163715
   },
   "dynamic.ecm_oracle_rmse_min_mv": {
     "note": "ECM, open loop, capacity taken from the scored profile",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 23.790036
   },
   "dynamic.ecm_rmse_max_mv": {
     "note": "ECM, open loop, capacity from the characterisation session",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 82.147961
   },
   "dynamic.ecm_rmse_min_mv": {
     "note": "ECM, open loop, capacity from the characterisation session",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 29.505781
   },
   "dynamic.hours_total": {
     "note": "total scored duration",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "h",
     "value": 19.753811
   },
   "dynamic.linear_rmse_max_mv": {
     "note": "Eq. (1) fitted on the same HPPC session, same profiles",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 72.568645
   },
   "dynamic.linear_rmse_min_mv": {
     "note": "Eq. (1) fitted on the same HPPC session, same profiles",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 27.832775
   },
   "dynamic.n_profiles": {
     "note": "25 degC drive cycles scored with HPPC-only parameters",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "profiles",
     "value": 6.0
   },
   "dynamic.peak_c_max": {
     "note": "largest current in the scored profiles, in C-rate",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "C",
     "value": 8.052008
   },
   "dynamic.r0_hppc_mohm": {
     "note": "series resistance identified from HPPC pulse onsets",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mOhm",
     "value": 25.408347
   },
   "dynamic.r0_refit_max_mohm": {
     "note": "single R0 minimising RMSE per profile (diagnostic, not applied)",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mOhm",
     "value": 52.908347
   },
   "dynamic.r0_refit_min_mohm": {
     "note": "single R0 minimising RMSE per profile (diagnostic, not applied)",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mOhm",
     "value": 32.908347
   },
   "dynamic.transient_advantage_max_x": {
     "note": "linear over ECM on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 1.313839
   },
   "dynamic.transient_advantage_min_x": {
     "note": "linear over ECM on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "x",
     "value": 1.087409
   },
   "dynamic.transient_ecm_max_mv": {
     "note": "ECM on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 59.636501
   },
   "dynamic.transient_ecm_min_mv": {
     "note": "ECM on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 25.160368
   },
   "dynamic.transient_linear_max_mv": {
     "note": "Eq. (1) on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 78.352784
   },
   "dynamic.transient_linear_min_mv": {
     "note": "Eq. (1) on the top decile of |di/dt|, mean removed",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "mV",
     "value": 31.2201
   },
   "dynamic.transient_profiles_won": {
     "note": "profiles where the ECM tracks transients better",
-    "recorded": "2026-09-22T19:57:22Z",
+    "recorded": "2026-09-22T22:19:02Z",
     "source": "validate_dynamic_profiles.py",
     "unit": "profiles",
     "value": 6.0
@@ -274,101 +274,101 @@
   },
   "panasonic.capacity_hppc_ah": {
     "note": "HPPC file's own capacity",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "Ah",
     "value": 2.7728
   },
   "panasonic.ecm_second_half_mv": {
     "note": "ECM evaluated on the second half of the trace",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
     "value": 44.229973
   },
   "panasonic.max_err_mv": {
     "note": "same-session OCV from HPPC rests, constant R0/R1",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
     "value": 568.41159
   },
   "panasonic.max_err_separate_session_mv": {
     "note": "separate-session OCV, constant R0/R1 -- the like-for-like comparison for the worst-case residual",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
     "value": 475.092295
   },
   "panasonic.r0_mohm": {
     "note": "median of per-pulse fits at 25 C",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mOhm",
     "value": 25.408347
   },
   "panasonic.rmse_cross_session_mv": {
     "note": "separate-session C/20 OCV, R0(z)/R1(z) curves, 1 RC branch",
-    "recorded": "2026-09-22T21:25:51Z",
+    "recorded": "2026-09-22T22:14:57Z",
     "source": "validate_against_panasonic18650pf.py",
     "unit": "mV",
     "value": 87.045186
   },
   "panasonic.rmse_mv": {
     "note": "same-session OCV from HPPC rests, constant R0/R1 -- the headline figure quoted in the validation table",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
     "value": 34.343403
   },
   "panasonic.rmse_separate_session_mv": {
     "note": "C/20 OCV from a different session, constant R0/R1",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
     "value": 85.735968
   },
   "provenance.factor": {
     "note": "effect of OCV provenance alone, model unchanged",
-    "recorded": "2026-09-22T21:26:15Z",
+    "recorded": "2026-09-22T22:15:07Z",
     "source": "validate_ocv_provenance.py",
     "unit": "x",
     "value": 2.496432
   },
   "runtime.duty_1khz_pct": {
     "note": "worst configuration as a share of a 1 ms physics step",
-    "recorded": "2026-09-22T18:54:17Z",
+    "recorded": "2026-09-22T22:21:11Z",
     "source": "record_step_cost.py",
     "unit": "%",
-    "value": 0.005152
+    "value": 0.005122
   },
   "runtime.model_bytes": {
     "note": "sizeof(EscModel); the OCV spline's samples are heap allocated",
-    "recorded": "2026-09-22T18:54:17Z",
+    "recorded": "2026-09-22T22:21:11Z",
     "source": "record_step_cost.py",
     "unit": "bytes",
     "value": 344.0
   },
   "runtime.step_ns_1rc": {
     "note": "EscModel::Step, one RC branch, scalar R0/R1, on AMD Ryzen 5 7535HS",
-    "recorded": "2026-09-22T18:54:17Z",
+    "recorded": "2026-09-22T22:21:11Z",
     "source": "record_step_cost.py",
     "unit": "ns",
-    "value": 33.2502
+    "value": 32.4062
   },
   "runtime.step_ns_2rc": {
     "note": "EscModel::Step, two RC branches, scalar R0/R1",
-    "recorded": "2026-09-22T18:54:17Z",
+    "recorded": "2026-09-22T22:21:11Z",
     "source": "record_step_cost.py",
     "unit": "ns",
-    "value": 39.079
+    "value": 38.4867
   },
   "runtime.step_ns_curves": {
     "note": "EscModel::Step, two RC branches, R0(z) and R1(z) splines",
-    "recorded": "2026-09-22T18:54:17Z",
+    "recorded": "2026-09-22T22:21:11Z",
     "source": "record_step_cost.py",
     "unit": "ns",
-    "value": 51.5162
+    "value": 51.2206
   },
   "temperature.capacity_25c_ah": {
     "note": "usable at 25 C",
