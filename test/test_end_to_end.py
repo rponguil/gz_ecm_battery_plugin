@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end test: SDF -> plugin -> ECM component -> gz-transport telemetry.
 
-The 14 GTest cases cover the simulator-independent core (CubicSpline and
+The 18 GTest cases cover the simulator-independent core (CubicSpline and
 EscModel). They say nothing about the layer the user actually runs: SDF
 parsing, the BatterySoC component, and the BatteryState topic. This test
 exercises that path.

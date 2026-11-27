@@ -112,7 +112,12 @@ class ESCModel:
 
     def step(self, current_a: float, dt: float) -> float:
         """Avanza un paso de tiempo. `current_a` positivo = descarga. Devuelve v[k]."""
-        eta = self.p.coulombic_eff if current_a > 0 else 1.0
+        # eta (carga que sale / carga que entra) se aplica solo al CARGAR, que con
+        # la convencion positiva = descarga es current_a < 0; al descargar eta = 1
+        # (Plett 2015, Vol. 1, Ch. 2). Hasta v1.3.0 decia `current_a > 0`, es
+        # decir, se aplicaba a la descarga; con eta = 1.0 (todas las validaciones)
+        # no tenia efecto.
+        eta = self.p.coulombic_eff if current_a < 0 else 1.0
         soc_clamped = np.clip(self.z, 0.0, 1.0)
         r0 = self.p.r0_func(soc_clamped) if self.p.r0_func is not None else self.p.r0_ohm
         r1 = self.p.r1_func(soc_clamped) if self.p.r1_func is not None else self.p.r1_ohm

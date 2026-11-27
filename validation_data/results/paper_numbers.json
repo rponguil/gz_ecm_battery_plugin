@@ -295,10 +295,10 @@
   },
   "panasonic.max_err_separate_session_mv": {
     "note": "separate-session OCV, constant R0/R1 -- the like-for-like comparison for the worst-case residual",
-    "recorded": "2026-09-22T22:15:07Z",
+    "recorded": "2026-11-27T17:59:29Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
-    "value": 475.092295
+    "value": 497.435634
   },
   "panasonic.r0_mohm": {
     "note": "median of per-pulse fits at 25 C",
@@ -309,10 +309,10 @@
   },
   "panasonic.rmse_cross_session_mv": {
     "note": "separate-session C/20 OCV, R0(z)/R1(z) curves, 1 RC branch",
-    "recorded": "2026-09-22T22:14:57Z",
+    "recorded": "2026-11-27T17:49:36Z",
     "source": "validate_against_panasonic18650pf.py",
     "unit": "mV",
-    "value": 87.045186
+    "value": 87.541211
   },
   "panasonic.rmse_mv": {
     "note": "same-session OCV from HPPC rests, constant R0/R1 -- the headline figure quoted in the validation table",
@@ -323,17 +323,17 @@
   },
   "panasonic.rmse_separate_session_mv": {
     "note": "C/20 OCV from a different session, constant R0/R1",
-    "recorded": "2026-09-22T22:15:07Z",
+    "recorded": "2026-11-27T17:59:29Z",
     "source": "validate_ocv_provenance.py",
     "unit": "mV",
-    "value": 85.735968
+    "value": 86.160504
   },
   "provenance.factor": {
     "note": "effect of OCV provenance alone, model unchanged",
-    "recorded": "2026-09-22T22:15:07Z",
+    "recorded": "2026-11-27T17:59:29Z",
     "source": "validate_ocv_provenance.py",
     "unit": "x",
-    "value": 2.496432
+    "value": 2.508793
   },
   "runtime.duty_1khz_pct": {
     "note": "worst configuration as a share of a 1 ms physics step",

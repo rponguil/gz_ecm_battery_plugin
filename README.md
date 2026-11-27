@@ -61,8 +61,9 @@ colcon build --packages-select gz_ecm_battery_plugin
 
 Unit tests (CubicSpline + EscModel invariants: SOC stays in [0,1], voltage never negative,
 RC branches disabled without producing NaN/Inf, SOC-dependent curves override the constant
-fallback correctly) run via GTest/CTest, built automatically if `libgtest-dev` (or, inside a
-ROS 2 workspace, `ros-jazzy-gtest-vendor`) is found:
+fallback correctly, coulombic efficiency applied on charge and not on discharge, hysteresis
+moving opposite to the current sign) run via GTest/CTest, built automatically if
+`libgtest-dev` (or, inside a ROS 2 workspace, `ros-jazzy-gtest-vendor`) is found:
 
 ```bash
 cd build && ctest --output-on-failure
@@ -176,7 +177,7 @@ changing only the source of the OCV curve moved RMSE by a factor of 2.5:
 
 | OCV curve taken from | RMSE vs. measured cell |
 |---|---|
-| A separate slow-discharge (C/20) session, recorded ~2 months earlier | 85.7 mV |
+| A separate slow-discharge (C/20) session, recorded ~2 months earlier | 86.2 mV |
 | The rest periods **inside the same pulse-test file** | **34.3 mV** |
 
 Reproduce it with `python3 validation_data/validate_ocv_provenance.py`.
@@ -266,7 +267,7 @@ redesign, and the ECM-specific ones.
 | `<hysteresis_m>` | Dynamic hysteresis amplitude (0 disables) | V | `0.0` |
 | `<hysteresis_m0>` | Instantaneous hysteresis amplitude (0 disables) | V | `0.0` |
 | `<hysteresis_gamma>` | Hysteresis decay rate | — | `50.0` |
-| `<coulombic_efficiency>` | Charging efficiency, in (0, 1] | — | `1.0` |
+| `<coulombic_efficiency>` | Coulombic (charge) efficiency, in (0, 1]. Applied only while charging (negative current); on discharge it is 1. Versions up to 1.3.0 applied it to discharge instead — see the corrections under *Citation* | — | `1.0` |
 | `<ocv_point soc="..." voltage="...">` | One point of the OCV(SOC) curve. **At least 2 required, ascending SOC order.** This is what makes the plugin work for any cell — drop in your own discharge curve. | —, V | **required** |
 | `<r0_point soc="..." ohm="...">` | Optional SOC-dependent R0 curve; overrides `<r0>` when present | —, Ohm | unset |
 | `<r1_point soc="..." ohm="...">` | Optional SOC-dependent R1 curve; overrides `<r1>` when present | —, Ohm | unset |
@@ -298,9 +299,39 @@ See `worlds/ecm_battery_demo.sdf` for a complete working example.
 See `CITATION.cff`. Archived on Zenodo with a permanent DOI:
 
 - **Concept DOI** (always the latest version): [10.5281/zenodo.22311394](https://doi.org/10.5281/zenodo.22311394)
-- **Archived snapshots**: v1.2.1 — [10.5281/zenodo.22442172](https://doi.org/10.5281/zenodo.22442172) · v1.2.0 — [10.5281/zenodo.22435787](https://doi.org/10.5281/zenodo.22435787) · v1.1.0 — [10.5281/zenodo.22408025](https://doi.org/10.5281/zenodo.22408025)
+- **Article**: R. Ponguillo-Intriago, O. Vanegas-Guillén, J. C. Yturralde-Villagómez,
+  L. Vasquez-Cevallos, "gz_ecm_battery_plugin: A chemistry-configurable equivalent-circuit
+  battery model plugin for Gazebo Sim", *SoftwareX* 36 (2026) 103143,
+  [doi:10.1016/j.softx.2026.103143](https://doi.org/10.1016/j.softx.2026.103143)
+- **Archived snapshots**: v1.3.0 — [10.5281/zenodo.22905761](https://doi.org/10.5281/zenodo.22905761) · v1.2.1 — [10.5281/zenodo.22442172](https://doi.org/10.5281/zenodo.22442172) · v1.2.0 — [10.5281/zenodo.22435787](https://doi.org/10.5281/zenodo.22435787) · v1.1.0 — [10.5281/zenodo.22408025](https://doi.org/10.5281/zenodo.22408025)
 
 Repository: https://github.com/rponguil/gz_ecm_battery_plugin
+
+**Corrections in v1.3.1.** (1) Versions 1.0.0–1.3.0 applied `<coulombic_efficiency>` when the
+current was positive (discharge) instead of negative (charge), so a value below 1 made a
+discharge draw *less* charge than it should and left charging lossless. The article describes
+that earlier behaviour ("applied on discharge only", section *Software functionalities*). No
+reported result is affected: every validation in `validation_data/` runs with an efficiency of
+1.0, where both branches coincide, and re-running every validator with the corrected code gives
+outputs bit-identical to those of 1.3.0 on the same machine. Worlds that set a value below 1
+(the two examples in `worlds/` use 0.998) now discharge 0.2 % faster than under 1.3.0.
+
+(2) The pseudo-OCV curve built from the Panasonic C/20 file (`extract_ocv_curve` in
+`validate_against_panasonic18650pf.py`) sorted the discharge, rest and charge samples of that
+file together and interpolated over the mixture, so each grid point took whichever neighbouring
+sample came first; at SOC = 0 the value depended on how `np.argsort` ordered 62 tied samples,
+which changes with the numpy version and the CPU. The curve is now the average of the discharge
+and charge branches, interpolated separately (discharge branch alone above SOC 0.88, where the
+charge stops), and the result no longer depends on tie order. This affects only the
+separate-session C/20 comparisons: RMSE 87.05 → 87.54 mV (`panasonic.rmse_cross_session_mv`;
+87.1 mV in the article) and 85.74 → 86.16 mV (`panasonic.rmse_separate_session_mv`; 85.7 mV),
+provenance factor 2.50 → 2.51, worst-case error with the C/20 curve 475 → 497 mV, and in the
+C++ layer 88.6 → 91.0 mV with a C++/Python difference of 4.5 mV (2.4 mV in the article). The
+headline same-session results (33.4–34.3 mV) and every other number in
+`results/paper_numbers.json` are unchanged. These figures are sensitive to the OCV value at SOC
+= 0: in the tests run for this correction, changing that single point moved them between about
+77 and 123 mV, so they illustrate the effect of OCV provenance and should not be read as
+accuracy figures.
 
 ## License
 

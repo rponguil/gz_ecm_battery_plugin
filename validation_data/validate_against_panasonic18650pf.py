@@ -10,8 +10,8 @@ Esto NO es una comparacion circular contra nuestro propio modelo Python de
 referencia (esc_battery_model.py) -- es contra voltaje MEDIDO de una celda
 real por un tercero (Univ. Wisconsin-Madison / McMaster). Metodologia:
 
-1. OCV(SOC): extraida de la descarga lenta C/20 (suficientemente lenta para
-   que la caida IR y la dinamica transitoria sean despreciables, V ~= OCV).
+1. OCV(SOC): pseudo-OCV del ensayo lento C/20, promedio de sus ramas de
+   descarga y carga (ver extract_ocv_curve).
 2. R0, R1, C1: ajustados de los pulsos HPPC reales (salto instantaneo de
    voltaje al inicio del pulso -> R0; relajacion exponencial tras el pulso
    -> R1, C1), no supuestos ni copiados de la literatura.
@@ -58,14 +58,36 @@ def load_meas(path):
 
 
 def extract_ocv_curve(c20, n_points=41):
-    """OCV(SOC) desde la descarga C/20 -- SOC = 1 + Ah/capacidad_medida."""
+    """Pseudo-OCV(SOC) del ensayo C/20: promedio de las ramas de descarga y carga.
+
+    SOC = 1 + Ah/capacidad_medida. El archivo C/20 contiene una descarga
+    (I < 0 en la convencion del dataset), un reposo y una carga (I > 0) que
+    llega hasta SOC ~0,88. Cada rama se interpola por separado sobre la
+    rejilla y la curva es su promedio, que cancela en primer orden la caida
+    ohmica y la histeresis (metodo C/20 de Plett 2015, Vol. 1, Cap. 2). Por
+    encima del SOC maximo de la carga solo existe la rama de descarga y se
+    usa esa. Las muestras de reposo (I = 0) no entran.
+
+    Hasta v1.3.0 se ordenaban juntas descarga, reposo y carga y se
+    interpolaba sobre la mezcla: cada punto de la rejilla tomaba la muestra
+    vecina de cualquiera de las tres, y en SOC = 0 el valor dependia de como
+    ordena np.argsort 62 muestras empatadas (cambia con la version de numpy
+    y la CPU).
+    """
     capacity_measured = abs(c20["ah"].min())
     soc = 1.0 + c20["ah"] / capacity_measured
-    order = np.argsort(soc)
-    soc_sorted, v_sorted = soc[order], c20["v"][order]
-
     soc_grid = np.linspace(0.0, 1.0, n_points)
-    v_grid = np.interp(soc_grid, soc_sorted, v_sorted)
+
+    def branch(mask):
+        order = np.argsort(soc[mask], kind="stable")
+        return np.interp(soc_grid, soc[mask][order], c20["v"][mask][order])
+
+    discharge = c20["i"] < 0.0
+    charge = c20["i"] > 0.0
+    v_dis = branch(discharge)
+    v_chg = branch(charge)
+    covered = soc_grid <= soc[charge].max()
+    v_grid = np.where(covered, 0.5 * (v_dis + v_chg), v_dis)
     return soc_grid, v_grid, capacity_measured
 
 

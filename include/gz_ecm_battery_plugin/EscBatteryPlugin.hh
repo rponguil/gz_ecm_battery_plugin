@@ -53,7 +53,10 @@ namespace gz_ecm_battery_plugin
   /// - `<hysteresis_m0>` instantaneous hysteresis amplitude [V] (0 to disable).
   /// - `<hysteresis_gamma>` hysteresis decay rate (only used if hysteresis
   ///   amplitudes are non-zero).
-  /// - `<coulombic_efficiency>` charging efficiency in (0, 1], default 1.0.
+  /// - `<coulombic_efficiency>` coulombic (charge) efficiency in (0, 1],
+  ///   default 1.0. Applied only while charging (negative current); on
+  ///   discharge the efficiency is 1. Up to v1.3.0 it was applied to the
+  ///   discharge branch instead -- see EscModel::Step().
   /// - one or more `<ocv_point soc="0.0" voltage="3.0"/>` elements: the
   ///   open-circuit-voltage curve, in ascending SOC order. At least 2
   ///   points required. This is what makes the plugin chemistry-agnostic --

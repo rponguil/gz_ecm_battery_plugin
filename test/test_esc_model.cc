@@ -162,6 +162,83 @@ TEST(EscModel, ChargeIncreasesSoc)
   EXPECT_GT(m.z, 0.5);
 }
 
+// Coulombic efficiency eta = (charge out) / (charge in): it scales the
+// charge that reaches the cell while CHARGING and is 1 on discharge
+// (Plett 2015, Vol. 1, Ch. 2). With the positive-discharge convention,
+// charging is a negative current. Up to v1.3.0 the model applied eta to the
+// discharge branch instead; these two tests pin the corrected behaviour.
+TEST(EscModel, CoulombicEfficiencyIsNotAppliedOnDischarge)
+{
+  EscModelParams p;
+  p.capacityAh = 2.0;
+  p.r0 = 0.05;
+  p.r1 = 0.0;   // RC branch and hysteresis off: only coulomb counting matters
+  p.coulombicEff = 0.9;
+  EscModel m;
+  m.Configure(p, MakeNmcOcv());
+  m.Reset(1.0);
+  for (int k = 0; k < 3600; ++k)
+    m.Step(1.0, 1.0);  // 1 A for 1 h = 1 Ah out of 2 Ah
+  EXPECT_NEAR(m.z, 0.5, 1e-9);
+}
+
+TEST(EscModel, CoulombicEfficiencyIsAppliedOnCharge)
+{
+  EscModelParams p;
+  p.capacityAh = 2.0;
+  p.r0 = 0.05;
+  p.r1 = 0.0;
+  p.coulombicEff = 0.9;
+  EscModel m;
+  m.Configure(p, MakeNmcOcv());
+  m.Reset(0.0);
+  for (int k = 0; k < 3600; ++k)
+    m.Step(-1.0, 1.0);  // 1 Ah in, only 0.9 Ah stored
+  EXPECT_NEAR(m.z, 0.45, 1e-9);
+}
+
+TEST(EscModel, ChargeDischargeCycleLosesOneMinusEtaOfTheChargeIn)
+{
+  EscModelParams p;
+  p.capacityAh = 2.0;
+  p.r0 = 0.05;
+  p.r1 = 0.02;
+  p.c1 = 4000.0;
+  p.coulombicEff = 0.95;
+  EscModel m;
+  m.Configure(p, MakeNmcOcv());
+  m.Reset(0.8);
+  for (int k = 0; k < 1800; ++k)
+    m.Step(2.0, 1.0);   // 1 Ah out: z 0.8 -> 0.3
+  for (int k = 0; k < 1800; ++k)
+    m.Step(-2.0, 1.0);  // 1 Ah in, 0.95 Ah stored: z 0.3 -> 0.775
+  EXPECT_NEAR(m.z, 0.8 - (1.0 - 0.95) * 1.0 / 2.0, 1e-9);
+}
+
+TEST(EscModel, HysteresisStateMovesOppositeToCurrentSign)
+{
+  // Plett's ESC hysteresis: h[k+1] = A_H h[k] - (1 - A_H) sgn(i[k]), so a
+  // sustained discharge drives h towards -1 and a sustained charge towards
+  // +1, with M > 0 lowering the voltage on discharge.
+  EscModelParams p;
+  p.capacityAh = 0.01;
+  p.r0 = 0.0;
+  p.r1 = 0.0;
+  p.hystM = 0.01;
+  p.hystGamma = 50.0;
+  EscModel m;
+  m.Configure(p, MakeNmcOcv());
+  m.Reset(0.5);
+  for (int k = 0; k < 20; ++k)
+    m.Step(0.01, 1.0);
+  const double vAfterDischarge = m.Step(0.0, 1.0);
+  m.Reset(0.5);
+  for (int k = 0; k < 20; ++k)
+    m.Step(-0.01, 1.0);
+  const double vAfterCharge = m.Step(0.0, 1.0);
+  EXPECT_LT(vAfterDischarge, vAfterCharge);
+}
+
 TEST(EscModel, R1ZeroDisablesFirstRcBranchWithoutNaN)
 {
   EscModelParams p;

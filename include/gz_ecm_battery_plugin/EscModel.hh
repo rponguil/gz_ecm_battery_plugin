@@ -79,7 +79,12 @@ class EscModel
   /// Returns terminal voltage. Mirrors ESCModel.step() exactly.
   public: double Step(double _currentA, double _dt)
   {
-    const double etaEff = (_currentA > 0.0) ? this->p.coulombicEff : 1.0;
+    // Coulombic efficiency (charge out / charge in) applies to CHARGE only:
+    // with the positive-discharge convention that is _currentA < 0. On
+    // discharge eta = 1 (Plett 2015, Vol. 1, Ch. 2). Up to v1.3.0 this
+    // test read `_currentA > 0.0`, which applied eta to discharge instead;
+    // with the default eta = 1.0 (and every validation run) it had no effect.
+    const double etaEff = (_currentA < 0.0) ? this->p.coulombicEff : 1.0;
     if (std::abs(_currentA) > 1e-9)
       this->s = (_currentA > 0.0) ? 1.0 : -1.0;
 
