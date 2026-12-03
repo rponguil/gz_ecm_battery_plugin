@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test: SDF -> plugin -> ECM component -> gz-transport telemetry.
 
-The 18 GTest cases cover the simulator-independent core (CubicSpline and
-EscModel). They say nothing about the layer the user actually runs: SDF
+The GTest cases cover the simulator-independent core (CubicSpline, EscModel and
+BatteryPack). They say nothing about the layer the user actually runs: SDF
 parsing, the BatterySoC component, and the BatteryState topic. This test
 exercises that path.
 
@@ -36,7 +36,7 @@ def run_sim(iterations=200):
     plugin_path = env.get("GZ_SIM_SYSTEM_PLUGIN_PATH", "")
     build = os.path.join(ROOT, "build")
     if build not in plugin_path:
-        env["GZ_SIM_SYSTEM_PLUGIN_PATH"] = f"{build}:{plugin_path}"
+        env["GZ_SIM_SYSTEM_PLUGIN_PATH"] = f"{plugin_path}:{build}" if plugin_path else build
     return subprocess.run(
         ["gz", "sim", "-s", "-r", "-v", "4", "--iterations", str(iterations),
          WORLD],

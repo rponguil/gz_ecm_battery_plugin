@@ -9,14 +9,56 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Same Gazebo Sim version pinning approach as as2_gazebo_assets (verified
-# working against Gazebo Harmonic in this workspace) -- keeps this plugin
-# buildable in the same environment without version drift surprises.
-set(GZ_SIM "gz-sim8")
-set(GZ_COMMON "gz-common5")
-set(GZ_TRANSPORT "gz-transport13")
-set(GZ_MSGS "gz-msgs10")
-set(GZ_PLUGIN "gz-plugin2")
+# Gazebo release: taken from GZ_VERSION (harmonic, ionic, jetty), as ros_gz does, or
+# detected from the newest gz-sim found. Each release fixes the major versions
+# of the libraries it ships with.
+if(DEFINED ENV{GZ_VERSION} AND NOT GZ_VERSION)
+  set(GZ_VERSION "$ENV{GZ_VERSION}")
+endif()
+if(NOT GZ_VERSION)
+  foreach(vendor gz_sim_vendor)
+    find_package(${vendor} QUIET)
+  endforeach()
+  # From Jetty on, the CMake packages no longer carry the major version.
+  find_package(gz-sim QUIET)
+  find_package(gz-sim9 QUIET)
+  if(gz-sim_FOUND)
+    set(GZ_VERSION "jetty")
+  elseif(gz-sim9_FOUND)
+    set(GZ_VERSION "ionic")
+  else()
+    set(GZ_VERSION "harmonic")
+  endif()
+endif()
+if(GZ_VERSION STREQUAL "jetty")
+  set(GZ_SIM "gz-sim")
+  set(GZ_COMMON "gz-common")
+  set(GZ_TRANSPORT "gz-transport")
+  set(GZ_MSGS "gz-msgs")
+  set(GZ_PLUGIN "gz-plugin")
+elseif(GZ_VERSION STREQUAL "ionic")
+  set(GZ_SIM "gz-sim9")
+  set(GZ_COMMON "gz-common6")
+  set(GZ_TRANSPORT "gz-transport14")
+  set(GZ_MSGS "gz-msgs11")
+  set(GZ_PLUGIN "gz-plugin3")
+elseif(GZ_VERSION STREQUAL "harmonic")
+  set(GZ_SIM "gz-sim8")
+  set(GZ_COMMON "gz-common5")
+  set(GZ_TRANSPORT "gz-transport13")
+  set(GZ_MSGS "gz-msgs10")
+  set(GZ_PLUGIN "gz-plugin2")
+else()
+  message(FATAL_ERROR "Unsupported GZ_VERSION '${GZ_VERSION}' (harmonic, ionic or jetty)")
+endif()
+message(STATUS "gz_ecm_battery_plugin: building for Gazebo ${GZ_VERSION} (${GZ_SIM})")
+
+# Inside a ROS 2 workspace the Gazebo libraries come from the gz_*_vendor
+# packages; loading them first puts their install prefix on the search path.
+# Outside ROS these are simply not found and the system packages are used.
+foreach(vendor gz_sim_vendor gz_common_vendor gz_transport_vendor gz_msgs_vendor gz_plugin_vendor)
+  find_package(${vendor} QUIET)
+endforeach()
 
 find_package(${GZ_SIM} REQUIRED)
 find_package(${GZ_COMMON} REQUIRED)
@@ -62,6 +104,11 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_esc_model GTest::gtest GTest::gtest_main)
     add_test(NAME test_esc_model COMMAND test_esc_model)
+    add_executable(test_battery_pack test/test_battery_pack.cc)
+    target_include_directories(test_battery_pack PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_battery_pack GTest::gtest GTest::gtest_main)
+    add_test(NAME test_battery_pack COMMAND test_battery_pack)
   else()
     message(STATUS "gz_ecm_battery_plugin: GTest not found, skipping tests "
                     "(apt install libgtest-dev, or run inside a ROS 2 "
@@ -73,5 +120,7 @@ endif()
 # forcing a ROS 2 dependency on the plugin code itself.
 find_package(ament_cmake QUIET)
 if(ament_cmake_FOUND)
+  # Sourcing install/setup.bash adds the plugin to Gazebo's search path.
+  ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/${PROJECT_NAME}.dsv.in")
   ament_package()
 endif()

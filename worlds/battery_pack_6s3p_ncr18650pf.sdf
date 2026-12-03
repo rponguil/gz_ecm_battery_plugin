@@ -1,0 +1,106 @@
+<?xml version="1.0" ?>
+<!--
+  A 6S3P pack of Panasonic NCR18650PF cells (about 8.3 Ah, 22 V nominal), the
+  size of pack a long-endurance multirotor carries.
+
+  Cell parameters are the ones fitted and validated in validation_data/
+  against measured data of this cell (Panasonic 18650PF dataset, 25 degC):
+    capacity, r0, r1, c1  -> validation_data/results/fitted_params.csv
+    ocv_point             -> validation_data/results/fitted_ocv_curve.csv
+  Pack limits come from the cell datasheet: charge CC-CV to 4.20 V per cell at
+  0.5C (1.365 A) with a 55 mA end-of-charge current; discharge cut-off 2.5 V
+  per cell.
+
+  The constant <power_load> is illustrative. For a flight profile, publish the
+  demanded power on the power-load topic:
+    gz topic -t /model/pack_6s3p/battery/ncr18650pf_6s3p/power_load \
+             -m gz.msgs.Double -p "data: 350"
+  Recharge:
+    gz service -s /model/pack_6s3p/battery/ncr18650pf_6s3p/recharge/start \
+               --reqtype gz.msgs.Boolean --reptype gz.msgs.Empty \
+               --timeout 1000 --req "data: true"
+-->
+<sdf version="1.9">
+  <world name="battery_pack_6s3p">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+
+    <model name="pack_6s3p">
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry><box><size>0.14 0.07 0.06</size></box></geometry>
+        </visual>
+      </link>
+
+      <plugin filename="gz_ecm_battery_plugin" name="gz_ecm_battery_plugin::EscBatteryPlugin">
+        <battery_name>ncr18650pf_6s3p</battery_name>
+        <series_cells>6</series_cells>
+        <parallel_cells>3</parallel_cells>
+
+        <!-- One cell. -->
+        <capacity>2.7728</capacity>
+        <r0>0.025408</r0>
+        <r1>0.006497</r1>
+        <c1>946.4</c1>
+        <ocv_point soc="0.0000" voltage="2.7131"/>
+        <ocv_point soc="0.0250" voltage="3.1959"/>
+        <ocv_point soc="0.0500" voltage="3.3130"/>
+        <ocv_point soc="0.0750" voltage="3.3433"/>
+        <ocv_point soc="0.1000" voltage="3.3697"/>
+        <ocv_point soc="0.1250" voltage="3.4031"/>
+        <ocv_point soc="0.1500" voltage="3.4377"/>
+        <ocv_point soc="0.1750" voltage="3.4699"/>
+        <ocv_point soc="0.2000" voltage="3.4979"/>
+        <ocv_point soc="0.2250" voltage="3.5222"/>
+        <ocv_point soc="0.2500" voltage="3.5423"/>
+        <ocv_point soc="0.2750" voltage="3.5599"/>
+        <ocv_point soc="0.3000" voltage="3.5757"/>
+        <ocv_point soc="0.3250" voltage="3.5902"/>
+        <ocv_point soc="0.3500" voltage="3.6049"/>
+        <ocv_point soc="0.3750" voltage="3.6199"/>
+        <ocv_point soc="0.4000" voltage="3.6357"/>
+        <ocv_point soc="0.4250" voltage="3.6523"/>
+        <ocv_point soc="0.4500" voltage="3.6708"/>
+        <ocv_point soc="0.4750" voltage="3.6923"/>
+        <ocv_point soc="0.5000" voltage="3.7183"/>
+        <ocv_point soc="0.5250" voltage="3.7423"/>
+        <ocv_point soc="0.5500" voltage="3.7672"/>
+        <ocv_point soc="0.5750" voltage="3.7943"/>
+        <ocv_point soc="0.6000" voltage="3.8202"/>
+        <ocv_point soc="0.6250" voltage="3.8440"/>
+        <ocv_point soc="0.6500" voltage="3.8666"/>
+        <ocv_point soc="0.6750" voltage="3.8891"/>
+        <ocv_point soc="0.7000" voltage="3.9127"/>
+        <ocv_point soc="0.7250" voltage="3.9373"/>
+        <ocv_point soc="0.7500" voltage="3.9633"/>
+        <ocv_point soc="0.7750" voltage="3.9897"/>
+        <ocv_point soc="0.8000" voltage="4.0155"/>
+        <ocv_point soc="0.8250" voltage="4.0404"/>
+        <ocv_point soc="0.8500" voltage="4.0673"/>
+        <ocv_point soc="0.8750" voltage="4.1018"/>
+        <ocv_point soc="0.9000" voltage="4.0454"/>
+        <ocv_point soc="0.9250" voltage="4.0678"/>
+        <ocv_point soc="0.9500" voltage="4.0869"/>
+        <ocv_point soc="0.9750" voltage="4.1092"/>
+        <ocv_point soc="1.0000" voltage="4.1454"/>
+
+        <!-- Pack: datasheet limits x 6 in series, x 3 in parallel. -->
+        <cutoff_voltage>15.0</cutoff_voltage>
+        <enable_recharge>true</enable_recharge>
+        <charge_current>4.095</charge_current>
+        <charge_voltage_limit>25.2</charge_voltage_limit>
+        <charge_termination_current>0.165</charge_termination_current>
+
+        <power_load>250</power_load>
+        <start_draining>true</start_draining>
+        <smooth_current_tau>0.1</smooth_current_tau>
+      </plugin>
+    </model>
+  </world>
+</sdf>

@@ -7,12 +7,22 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-test:
+  gazebo:
+    name: Gazebo ${{ matrix.gz }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        gz: [harmonic, ionic, jetty]
+    env:
+      # gz-transport discovery is unreliable on multi-interface CI runners;
+      # pin it to loopback with a fixed partition. See README.
+      GZ_IP: 127.0.0.1
+      GZ_PARTITION: ci_${{ matrix.gz }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Gazebo Harmonic and build dependencies
+      - name: Install Gazebo and build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y curl lsb-release gnupg cmake build-essential \
@@ -22,22 +32,54 @@ jobs:
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" \
                | sudo tee /etc/apt/sources.list.d/gazebo-stable.list > /dev/null
           sudo apt-get update
-          sudo apt-get install -y gz-harmonic
+          sudo apt-get install -y gz-${{ matrix.gz }}
 
       - name: Configure and build
         run: |
-          cmake -S . -B build
+          cmake -S . -B build -DGZ_VERSION=${{ matrix.gz }}
           cmake --build build -j"$(nproc)"
 
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
 
       - name: End-to-end test (SDF -> plugin -> telemetry)
-        env:
-          # gz-transport discovery is unreliable on multi-interface CI runners;
-          # pin it to loopback with a fixed partition. See README.
-          GZ_IP: 127.0.0.1
-          GZ_PARTITION: ci_e2e
         run: |
-          export GZ_SIM_SYSTEM_PLUGIN_PATH="$PWD/build:$GZ_SIM_SYSTEM_PLUGIN_PATH"
+          export GZ_SIM_SYSTEM_PLUGIN_PATH="$PWD/build"
           python3 test/test_end_to_end.py
+
+      - name: Feature tests (load topic, motion, pack, recharge, cutoff)
+        run: |
+          export GZ_SIM_SYSTEM_PLUGIN_PATH="$PWD/build"
+          python3 test/test_features.py
+
+  ros2:
+    name: ROS 2 Jazzy (rosdep + colcon)
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    env:
+      GZ_IP: 127.0.0.1
+      GZ_PARTITION: ci_ros
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ws/src/gz_ecm_battery_plugin
+
+      - name: Install dependencies with rosdep
+        run: |
+          apt-get update
+          rosdep update --rosdistro jazzy
+          rosdep install --from-paths ws/src --ignore-src -y --rosdistro jazzy
+
+      - name: Build with colcon
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ws && colcon build
+
+      - name: Tests against the installed plugin
+        run: |
+          source ws/install/setup.bash
+          python3 ws/src/gz_ecm_battery_plugin/test/test_end_to_end.py
+          python3 ws/src/gz_ecm_battery_plugin/test/test_features.py

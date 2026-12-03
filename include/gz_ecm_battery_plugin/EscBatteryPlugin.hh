@@ -26,42 +26,40 @@ namespace gz_ecm_battery_plugin
   class EscBatteryPluginPrivate;
 
   /// \brief Gazebo Sim battery plugin implementing an ECM (Equivalent
-  /// Circuit Model) with one RC polarization branch and hysteresis --
-  /// Plett's "Enhanced Self-Correcting" (ESC) model -- as a drop-in
-  /// alternative to the stock LinearBatteryPlugin.
+  /// Circuit Model): Plett's "Enhanced Self-Correcting" (ESC) model with up
+  /// to two RC polarization branches and hysteresis, for a single cell or a
+  /// pack of identical cells, as a drop-in alternative to the stock
+  /// LinearBatteryPlugin.
   ///
   /// ## Why this exists
   /// The stock LinearBatteryPlugin uses `V = e0 + e1*(1 - q/c) - r*i`: a
   /// single series resistance and a LINEAR open-circuit-voltage curve. Real
   /// Li-ion cells have a non-linear OCV(SOC) curve, a slow polarization
   /// (diffusion) dynamic that a single resistor cannot capture, and
-  /// charge/discharge hysteresis. This plugin adds exactly those three
-  /// things while keeping the same consumer/power-load/topic mechanics as
-  /// LinearBatteryPlugin, so it can be swapped in with minimal SDF changes.
+  /// charge/discharge hysteresis.
   ///
-  /// ## System parameters
-  /// Same as LinearBatteryPlugin: `<battery_name>`, `<voltage>`,
-  /// `<capacity>` (Ah), `<initial_charge>` (Ah), `<power_load>` (W),
-  /// `<smooth_current_tau>`, `<start_draining>`. The draining topics of
-  /// LinearBatteryPlugin (`<power_draining_topic>`,
-  /// `<stop_power_draining_topic>`) are not implemented.
+  /// ## Interface shared with LinearBatteryPlugin
+  /// `<battery_name>`, `<voltage>`, `<capacity>` (Ah), `<initial_charge>`
+  /// (Ah), `<power_load>` (W), `<smooth_current_tau>`, `<start_draining>`,
+  /// `<power_draining_topic>`, `<stop_power_draining_topic>`,
+  /// `<enable_recharge>`, `<charging_time>` (h), `<recharge_by_topic>`,
+  /// `<invert_current_sign>`; the BatteryState topic, the recharge
+  /// start/stop services, the BatterySoC component and the BatteryPowerLoad
+  /// components of other systems. Draining starts as soon as a joint of the
+  /// model is commanded to move, as in LinearBatteryPlugin.
   ///
-  /// New / different from LinearBatteryPlugin:
-  /// - `<r0>` series (instantaneous) resistance [Ohm], replaces `<resistance>`.
-  /// - `<r1>` polarization branch resistance [Ohm].
-  /// - `<c1>` polarization branch capacitance [F]. Time constant tau_RC = r1*c1.
-  /// - `<hysteresis_m>` dynamic hysteresis amplitude [V] (0 to disable).
-  /// - `<hysteresis_m0>` instantaneous hysteresis amplitude [V] (0 to disable).
-  /// - `<hysteresis_gamma>` hysteresis decay rate (only used if hysteresis
-  ///   amplitudes are non-zero).
-  /// - `<coulombic_efficiency>` coulombic (charge) efficiency in (0, 1],
-  ///   default 1.0. Applied only while charging (negative current); on
-  ///   discharge the efficiency is 1. Up to v1.3.0 it was applied to the
-  ///   discharge branch instead -- see EscModel::Step().
-  /// - one or more `<ocv_point soc="0.0" voltage="3.0"/>` elements: the
-  ///   open-circuit-voltage curve, in ascending SOC order. At least 2
-  ///   points required. This is what makes the plugin chemistry-agnostic --
-  ///   drop in any cell's datasheet discharge curve, no recompilation.
+  /// ## ECM parameters (one cell)
+  /// `<r0>`, `<r1>`/`<c1>`, `<r2>`/`<c2>`, `<hysteresis_m>`,
+  /// `<hysteresis_m0>`, `<hysteresis_gamma>`, `<coulombic_efficiency>`
+  /// (applied only while charging), `<ocv_point soc voltage>` (at least 2),
+  /// and optional `<r0_point soc ohm>` / `<r1_point soc ohm>` curves.
+  ///
+  /// ## Pack, charger, cutoff and load input
+  /// `<series_cells>`, `<parallel_cells>`; `<cutoff_voltage>` (pack, V);
+  /// `<charge_current>` (A), `<charge_voltage_limit>` (V, constant-voltage
+  /// phase), `<charge_termination_current>` (A); `<power_load_topic>`
+  /// (gz.msgs.Double, W; default /model/<model>/battery/<battery>/power_load).
+  /// See README.md for units, defaults and behaviour.
   class EscBatteryPlugin
       : public gz::sim::System,
         public gz::sim::ISystemConfigure,

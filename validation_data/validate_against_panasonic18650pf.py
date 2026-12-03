@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Validación externa del modelo ESC contra datos REALES publicados.
+"""External validation of the ESC model against REAL published data.
 
 Dataset: Kollmeyer, Phillip (2018), "Panasonic 18650PF Li-ion Battery Data",
-Mendeley Data, V1, doi: 10.17632/wykht8y7tg.1 -- celda 18650PF real, 2.9Ah,
-tests HPPC (0.5/1/2/4/6C) y descarga C/20 a 25 grados C. Descargado de
-https://github.com/fededc88/Panasonic-18650PF-Data (mismo dataset, mirror).
+Mendeley Data, V1, doi: 10.17632/wykht8y7tg.1 -- a real 18650PF cell, 2.9 Ah,
+HPPC tests (0.5/1/2/4/6C) and a C/20 discharge at 25 degC. Downloaded from
+https://github.com/fededc88/Panasonic-18650PF-Data (mirror of the same dataset).
 
-Esto NO es una comparacion circular contra nuestro propio modelo Python de
-referencia (esc_battery_model.py) -- es contra voltaje MEDIDO de una celda
-real por un tercero (Univ. Wisconsin-Madison / McMaster). Metodologia:
+This is NOT a circular comparison against our own Python reference model
+(esc_battery_model.py): it is against voltage MEASURED on a real cell by a
+third party (Univ. Wisconsin-Madison / McMaster). Method:
 
-1. OCV(SOC): pseudo-OCV del ensayo lento C/20, promedio de sus ramas de
-   descarga y carga (ver extract_ocv_curve).
-2. R0, R1, C1: ajustados de los pulsos HPPC reales (salto instantaneo de
-   voltaje al inicio del pulso -> R0; relajacion exponencial tras el pulso
-   -> R1, C1), no supuestos ni copiados de la literatura.
-3. Corremos el modelo ESC (la misma clase ESCModel de
-   dron_px4_battery_models/esc_battery_model.py, sin reescribirla) con estos
-   parametros REALES contra el perfil de corriente REAL del archivo HPPC, y
-   comparamos voltaje simulado vs. voltaje medido -- RMSE real.
+1. OCV(SOC): pseudo-OCV of the slow C/20 test, the average of its discharge
+   and charge branches (see extract_ocv_curve).
+2. R0, R1, C1: fitted from the real HPPC pulses (instantaneous voltage step at
+   the start of the pulse -> R0; exponential relaxation after the pulse ->
+   R1, C1), neither assumed nor copied from the literature.
+3. The ESC model (the ESCModel class of esc_battery_model.py, not rewritten)
+   runs with these REAL parameters on the REAL current profile of the HPPC
+   file, and the simulated voltage is compared with the measured one.
 
-Requiere: numpy, scipy, matplotlib (pip3 install numpy scipy matplotlib).
+Requires numpy, scipy and matplotlib (see requirements.txt).
 """
 
 import os
@@ -37,9 +36,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS_DIR = os.path.join(HERE, "results")
 
-# Reutilizar la clase ESCModel real (misma fuente de verdad que el plugin
-# C++ porta) en vez de reimplementar la matematica una tercera vez.
-# The Python reference implementation of the ESC model ships in this directory
+# Reuse the ESCModel class (the same source of truth the C++ plugin ports)
+# instead of reimplementing the math a third time. The Python reference implementation of the ESC model ships in this directory
 # (esc_battery_model.py) so the validation is reproducible from a clean clone.
 sys.path.insert(0, HERE)
 from esc_battery_model import ESCModel, ESCParams  # noqa: E402
@@ -52,27 +50,28 @@ def load_meas(path):
     return {
         "t": m["Time"].flatten().astype(float),
         "v": m["Voltage"].flatten().astype(float),
-        "i": m["Current"].flatten().astype(float),  # dataset: negativo = descarga
+        "i": m["Current"].flatten().astype(float),  # dataset: negative = discharge
         "ah": m["Ah"].flatten().astype(float),
     }
 
 
 def extract_ocv_curve(c20, n_points=41):
-    """Pseudo-OCV(SOC) del ensayo C/20: promedio de las ramas de descarga y carga.
+    """Pseudo-OCV(SOC) of the C/20 test: average of its discharge and charge
+    branches.
 
-    SOC = 1 + Ah/capacidad_medida. El archivo C/20 contiene una descarga
-    (I < 0 en la convencion del dataset), un reposo y una carga (I > 0) que
-    llega hasta SOC ~0,88. Cada rama se interpola por separado sobre la
-    rejilla y la curva es su promedio, que cancela en primer orden la caida
-    ohmica y la histeresis (metodo C/20 de Plett 2015, Vol. 1, Cap. 2). Por
-    encima del SOC maximo de la carga solo existe la rama de descarga y se
-    usa esa. Las muestras de reposo (I = 0) no entran.
+    SOC = 1 + Ah / measured capacity. The C/20 file holds a discharge (I < 0
+    in the dataset's convention), a rest and a charge (I > 0) that reaches
+    SOC ~0.88. Each branch is interpolated separately onto the grid and the
+    curve is their average, which cancels the ohmic drop and the hysteresis
+    to first order (the C/20 method of Plett 2015, Vol. 1, Ch. 2). Above the
+    highest SOC of the charge only the discharge branch exists, and it is
+    used alone. Rest samples (I = 0) are left out.
 
-    Hasta v1.3.0 se ordenaban juntas descarga, reposo y carga y se
-    interpolaba sobre la mezcla: cada punto de la rejilla tomaba la muestra
-    vecina de cualquiera de las tres, y en SOC = 0 el valor dependia de como
-    ordena np.argsort 62 muestras empatadas (cambia con la version de numpy
-    y la CPU).
+    Up to v1.3.0 the discharge, rest and charge samples were sorted together
+    and interpolated as one set: each grid point took whichever neighbouring
+    sample came first, and at SOC = 0 the value depended on how np.argsort
+    ordered 62 tied samples (which changes with the numpy version and the
+    CPU).
     """
     capacity_measured = abs(c20["ah"].min())
     soc = 1.0 + c20["ah"] / capacity_measured
@@ -92,7 +91,7 @@ def extract_ocv_curve(c20, n_points=41):
 
 
 def find_pulses(hppc, i_threshold=0.5, min_len=5):
-    """Detecta segmentos contiguos de corriente no nula (pulsos)."""
+    """Detect contiguous segments of non-zero current (pulses)."""
     active = np.abs(hppc["i"]) > i_threshold
     edges = np.diff(active.astype(int))
     starts = np.where(edges == 1)[0] + 1
@@ -106,11 +105,10 @@ def find_pulses(hppc, i_threshold=0.5, min_len=5):
 
 
 def fit_r0_r1_c1_per_pulse(hppc, pulses, capacity_ah, rest_after_s=25.0):
-    """Ajusta R0 (salto instantaneo) y R1/C1 (relajacion exponencial tras
-    el pulso) para CADA pulso individualmente, junto con el SOC en el
-    momento del pulso -- para poder construir R0(SOC)/R1(SOC) despues, en
-    vez de una sola mediana global que ignora que la celda es mas resistiva
-    en los extremos de SOC."""
+    """Fit R0 (instantaneous step) and R1/C1 (exponential relaxation after
+    the pulse) for EACH pulse, together with the SOC at the pulse, so that
+    R0(SOC)/R1(SOC) curves can be built instead of a single global median
+    that ignores the higher resistance at the SOC extremes."""
     r0_list, r1_list, tau_list, soc_list_r0, soc_list_r1 = [], [], [], [], []
     t, v, i, ah = hppc["t"], hppc["v"], hppc["i"], hppc["ah"]
 
@@ -119,20 +117,20 @@ def fit_r0_r1_c1_per_pulse(hppc, pulses, capacity_ah, rest_after_s=25.0):
             continue
         i_pulse = i[s:e].mean()
         if abs(i_pulse) < 1.0:
-            continue  # ignorar pulsos muy chicos, ruido domina el ajuste
+            continue  # skip very small pulses: noise dominates the fit
 
-        # R0: salto de voltaje en la primera muestra del pulso vs. la
-        # muestra de reposo inmediatamente anterior.
+        # R0: voltage step between the first sample of the pulse and the
+        # rest sample just before it.
         v_rest_before = v[s - 1]
         v_pulse_start = v[s]
         r0 = abs((v_rest_before - v_pulse_start) / i_pulse)
         if not (0.005 < r0 < 0.5):
-            continue  # descarta ajustes no fisicos (ruido / borde de dataset)
+            continue  # discard non-physical fits (noise / dataset edge)
         soc_at_pulse = 1.0 + ah[s] / capacity_ah
         r0_list.append(r0)
         soc_list_r0.append(soc_at_pulse)
 
-        # R1, C1: relajacion exponencial de v hacia v_final tras el pulso.
+        # R1, C1: exponential relaxation of v towards v_final after the pulse.
         dt = np.median(np.diff(t[s:e + 200])) if e + 200 < len(t) else 0.1
         n_rest = int(rest_after_s / max(dt, 1e-3))
         n_rest = min(n_rest, len(t) - e - 1)
@@ -169,20 +167,19 @@ def fit_r0_r1_c1_per_pulse(hppc, pulses, capacity_ah, rest_after_s=25.0):
 def fit_two_rc_branches_per_pulse(hppc, pulses, rest_after_s=90.0,
                                    tau1_bounds=(15.0, 300.0),
                                    tau2_bounds=(0.5, 15.0)):
-    """Como fit_r0_r1_c1_per_pulse, pero ajusta la relajacion post-pulso con
-    DOS exponenciales (dos ramas RC) en vez de una: v(t) = v_inf + dv1*exp(-t/tau1)
-    + dv2*exp(-t/tau2), con tau1 (rama lenta, difusion) >> tau2 (rama rapida,
-    transferencia de carga) forzado por los bounds -- evita la ambiguedad de
-    "cual exponencial es cual rama" en el ajuste. Motivado por que ambos
-    datasets reales (Panasonic 18650PF, Molicel 21700-P42A) muestran el mismo
-    patron de error grande solo en SOC bajo/corriente alta con 1 sola rama RC.
-    Requiere una ventana de reposo mas larga que el ajuste de 1 rama (para
-    poder resolver las DOS constantes de tiempo, no solo una) -- pulsos donde
-    no hay suficiente reposo despues simplemente no contribuyen (mismo patron
-    defensivo de "skip si no converge" que ya usa el ajuste de 1 rama).
+    """Like fit_r0_r1_c1_per_pulse, but fits the post-pulse relaxation with
+    TWO exponentials (two RC branches) instead of one:
+    v(t) = v_inf + dv1*exp(-t/tau1) + dv2*exp(-t/tau2), with tau1 (slow
+    branch, diffusion) >> tau2 (fast branch, charge transfer) enforced by the
+    bounds, which removes the ambiguity of which exponential is which branch.
+    Motivated by both measured datasets (Panasonic 18650PF, Molicel
+    21700-P42A) showing the same pattern of large error only at low SOC / high
+    current with a single RC branch. It needs a longer rest window than the
+    one-branch fit (to resolve TWO time constants); pulses without enough rest
+    after them simply do not contribute, as in the one-branch fit.
 
-    Devuelve arrays por pulso: r0, r1, tau1, r2, tau2 (sin binning por SOC en
-    esta primera pasada -- se usa la mediana global de cada uno)."""
+    Returns per-pulse arrays r0, r1, tau1, r2, tau2 (no SOC binning; the
+    global median of each is used)."""
     r0_list, r1_list, tau1_list, r2_list, tau2_list = [], [], [], [], []
     t, v, i = hppc["t"], hppc["v"], hppc["i"]
 
@@ -237,10 +234,10 @@ def fit_two_rc_branches_per_pulse(hppc, pulses, rest_after_s=90.0,
 
 
 def build_soc_curve(soc_vals, y_vals, bin_width=0.05, min_points=2):
-    """Agrupa (soc, y) en bins de SOC (redondeo a bin_width), toma la
-    mediana por bin -- mas robusto que ajustar una spline directo sobre
-    puntos individuales ruidosos. Devuelve (soc_grid, y_grid) ordenados,
-    o None si no hay suficiente cobertura de SOC para una curva util."""
+    """Group (soc, y) into SOC bins (rounded to bin_width) and take the
+    median per bin, which is more robust than fitting a spline to noisy
+    individual points. Returns sorted (soc_grid, y_grid), or None when the SOC
+    coverage is too thin for a useful curve."""
     binned = {}
     for soc, y in zip(soc_vals, y_vals):
         key = round(soc / bin_width) * bin_width
@@ -259,36 +256,35 @@ def main():
     hppc = load_meas(os.path.join(HERE, "hppc_25degC.mat"))
 
     soc_grid, v_grid, capacity_ah_c20 = extract_ocv_curve(c20)
-    print(f"Capacidad medida (C/20, archivo del {'-'.join('05-08-17'.split('-'))}): "
+    print(f"Measured capacity (C/20, file of 05-08-17): "
           f"{capacity_ah_c20:.3f} Ah")
 
-    # La celda se degrada con el tiempo entre sesiones de test (ver README
-    # del dataset, paso 11: 1C cae de 2.8Ah a 2.3Ah tras ~110 ciclos). El
-    # archivo HPPC (03-11-17) y el archivo C/20 usado para la curva OCV
-    # (05-08-17) son de sesiones ~2 meses separadas -- verificado: la propia
-    # descarga total dentro del archivo HPPC es 2.773 Ah, 6.6% menos que los
-    # 2.968 Ah del C/20. Usar la capacidad del C/20 para convertir el Ah del
-    # archivo HPPC a SOC arrastra ese 6.6% de error, que se amplifica en SOC
-    # bajo por lo empinada que es la curva OCV ahi -- exactamente el patron
-    # de error creciente visto en las primeras corridas. Se usa la capacidad
-    # medida DENTRO del propio archivo HPPC para el SOC de referencia (la
-    # forma de la curva OCV del C/20 se sigue reutilizando, normalizada a
-    # SOC fraccional 0-1, que es insensible a este desajuste de capacidad).
+    # The cell degrades between test sessions (dataset README, step 11: 1C
+    # capacity falls from 2.8 Ah to 2.3 Ah after ~110 cycles). The HPPC file
+    # (03-11-17) and the C/20 file used for the OCV curve (05-08-17) are from
+    # sessions about two months apart. Checked: the total discharge within the
+    # HPPC file is 2.773 Ah, 6.6 % less than the 2.968 Ah of the C/20 file.
+    # Converting the HPPC Ah to SOC with the C/20 capacity carries that 6.6 %
+    # error, amplified at low SOC where the OCV curve is steep, which is
+    # exactly the growing error seen in the first runs. The reference SOC
+    # therefore uses the capacity measured WITHIN the HPPC file; the shape of
+    # the C/20 OCV curve is still reused, normalized to a 0-1 fractional SOC,
+    # which is insensitive to this capacity mismatch.
     capacity_ah_hppc = float(abs(hppc["ah"].min()))
-    print(f"Capacidad propia del archivo HPPC: {capacity_ah_hppc:.3f} Ah "
+    print(f"Capacity within the HPPC file: {capacity_ah_hppc:.3f} Ah "
           f"({(capacity_ah_c20 - capacity_ah_hppc) / capacity_ah_c20 * 100:.1f}% "
-          f"menos que el C/20 -- degradacion entre sesiones de test)")
+          f"less than C/20: degradation between test sessions)")
     capacity_ah = capacity_ah_hppc
 
     pulses = find_pulses(hppc)
-    print(f"Pulsos HPPC detectados: {len(pulses)}")
+    print(f"HPPC pulses detected: {len(pulses)}")
     soc_r0, r0_vals, soc_r1, r1_vals, c1 = fit_r0_r1_c1_per_pulse(
         hppc, pulses, capacity_ah)
-    print(f"R0: {len(r0_vals)} pulsos ajustados, rango "
+    print(f"R0: {len(r0_vals)} pulses fitted, range "
           f"[{r0_vals.min():.4f}, {r0_vals.max():.4f}] Ohm")
-    print(f"R1: {len(r1_vals)} pulsos ajustados, rango "
+    print(f"R1: {len(r1_vals)} pulses fitted, range "
           f"[{r1_vals.min():.4f}, {r1_vals.max():.4f}] Ohm")
-    print(f"C1 derivado (mediana tau / mediana R1): {c1:.1f} F")
+    print(f"Derived C1 (median tau / median R1): {c1:.1f} F")
 
     from scipy.interpolate import interp1d
     ocv_func = interp1d(soc_grid, v_grid, kind="cubic",
@@ -304,7 +300,7 @@ def main():
         r0_func = interp1d(r0_soc_grid, r0_soc_vals, kind="linear",
                             bounds_error=False,
                             fill_value=(r0_soc_vals[0], r0_soc_vals[-1]))
-        print(f"R0(SOC): curva con {len(r0_soc_grid)} bins -- "
+        print(f"R0(SOC): curve with {len(r0_soc_grid)} bins: "
               f"{dict(zip(np.round(r0_soc_grid, 2), np.round(r0_soc_vals, 4)))}")
     if r1_curve is not None:
         r1_soc_grid, r1_soc_vals = r1_curve
@@ -316,10 +312,10 @@ def main():
     r1_median = float(np.median(r1_vals))
     params = ESCParams(
         capacity_ah=capacity_ah,
-        r0_ohm=r0_median,   # fallback si r0_func es None (no deberia pasar aqui)
+        r0_ohm=r0_median,   # fallback if r0_func is None (should not happen here)
         r1_ohm=r1_median,
         c1_farad=c1,
-        hyst_m=0.0,   # no ajustado en esta primera pasada -- ver limitaciones
+        hyst_m=0.0,   # not fitted here; see the limitations in the README
         hyst_m0=0.0,
         coulombic_eff=1.0,
         ocv_func=ocv_func,
@@ -327,8 +323,8 @@ def main():
         r1_func=r1_func,
     )
 
-    # Perfil de corriente REAL del archivo HPPC completo (signo invertido:
-    # dataset usa negativo=descarga, nuestro modelo usa positivo=descarga).
+    # REAL current profile of the whole HPPC file (sign inverted: the dataset
+    # uses negative = discharge, our model positive = discharge).
     t_real = hppc["t"]
     i_real = -hppc["i"]
     v_real = hppc["v"]
@@ -337,17 +333,16 @@ def main():
     dt_arr = np.diff(t_real, prepend=t_real[0])
     dt_arr[0] = dt_arr[1] if len(dt_arr) > 1 else 0.1
 
-    # SOC de referencia (verdad de terreno) directo del Ah medido -- este
-    # archivo HPPC solo loguea los pulsos, no las descargas ENTRE grupos de
-    # pulsos (ver README del dataset, archivo "dis5_10p" aparte). El
-    # contador Ah SI las contabiliza (verificado: saltos de hasta -0.18 Ah
-    # entre grupos), pero integrar solo la corriente presente en ESTE
-    # archivo subestima la descarga real y el voltaje simulado deriva por
-    # encima del real con el tiempo. Se ancla z al Ah real en cada paso;
-    # R1/histéresis se siguen actualizando con la dinámica real del
-    # modelo -- esto valida específicamente la respuesta de impedancia
-    # (R0/R1/OCV), no la integración de carga (ya resuelta trivialmente si
-    # se tiene la corriente completa, que es lo que falta en este archivo).
+    # Reference SOC (ground truth) straight from the measured Ah. This HPPC
+    # file logs only the pulses, not the discharges BETWEEN groups of pulses
+    # (dataset README, separate "dis5_10p" file). The Ah counter DOES include
+    # them (checked: jumps of up to -0.18 Ah between groups), but integrating
+    # only the current present in THIS file underestimates the real discharge
+    # and the simulated voltage drifts above the measured one. z is therefore
+    # anchored to the real Ah at every step, while R1 and the hysteresis keep
+    # evolving with the model's own dynamics: this validates the impedance
+    # response (R0/R1/OCV), not the charge integration (trivial when the full
+    # current is available, which is what this file lacks).
     soc_reference = 1.0 + ah_real / capacity_ah
 
     model = ESCModel(params, z0=1.0)
@@ -361,24 +356,24 @@ def main():
     max_err_mv = float(np.max(np.abs(error_mv)))
     record("panasonic.rmse_cross_session_mv", rmse_mv, "mV",
            "separate-session C/20 OCV, R0(z)/R1(z) curves, 1 RC branch")
-    print(f"\nRMSE vs. celda real medida (1 rama RC): {rmse_mv:.2f} mV")
-    print(f"Error maximo (1 rama RC): {max_err_mv:.2f} mV")
+    print(f"\nRMSE vs. measured cell (1 RC branch): {rmse_mv:.2f} mV")
+    print(f"Maximum error (1 RC branch): {max_err_mv:.2f} mV")
 
-    # --- Experimento: 2 ramas RC (motivado por el mismo patron de error en
-    # SOC bajo/corriente alta visto en 2 datasets reales independientes) ---
+    # --- Experiment: 2 RC branches (motivated by the same error pattern at
+    # low SOC / high current in two independent measured datasets) ---
     fit2 = fit_two_rc_branches_per_pulse(hppc, pulses)
     n2 = len(fit2["r0"])
-    print(f"\n--- 2 ramas RC: {n2} pulsos con relajacion bi-exponencial "
-          f"resuelta ---")
+    print(f"\n--- 2 RC branches: {n2} pulses with a resolved bi-exponential "
+          f"relaxation ---")
     if n2 >= 5:
         r0_2, r1_2, r2_2 = (float(np.median(fit2["r0"])),
                              float(np.median(fit2["r1"])),
                              float(np.median(fit2["r2"])))
         c1_2 = float(np.median(fit2["tau1"])) / r1_2
         c2_2 = float(np.median(fit2["tau2"])) / r2_2
-        print(f"R0={r0_2:.4f} Ohm, R1={r1_2:.4f} Ohm (tau1_mediana="
+        print(f"R0={r0_2:.4f} Ohm, R1={r1_2:.4f} Ohm (median tau1="
               f"{np.median(fit2['tau1']):.1f}s), C1={c1_2:.1f} F, "
-              f"R2={r2_2:.4f} Ohm (tau2_mediana={np.median(fit2['tau2']):.1f}s), "
+              f"R2={r2_2:.4f} Ohm (median tau2={np.median(fit2['tau2']):.1f}s), "
               f"C2={c2_2:.1f} F")
 
         params_2rc = ESCParams(
@@ -393,10 +388,10 @@ def main():
         error_2rc_mv = (v_sim_2rc - v_real) * 1000.0
         rmse_2rc_mv = float(np.sqrt(np.mean(error_2rc_mv**2)))
         max_err_2rc_mv = float(np.max(np.abs(error_2rc_mv)))
-        print(f"RMSE vs. celda real medida (2 ramas RC): {rmse_2rc_mv:.2f} mV "
-              f"(1 rama: {rmse_mv:.2f} mV)")
-        print(f"Error maximo (2 ramas RC): {max_err_2rc_mv:.2f} mV "
-              f"(1 rama: {max_err_mv:.2f} mV)")
+        print(f"RMSE vs. measured cell (2 RC branches): {rmse_2rc_mv:.2f} mV "
+              f"(1 branch: {rmse_mv:.2f} mV)")
+        print(f"Maximum error (2 RC branches): {max_err_2rc_mv:.2f} mV "
+              f"(1 branch: {max_err_mv:.2f} mV)")
 
         fig2, ax2 = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
         ax2[0].plot(t_real / 3600, v_real, "k", lw=1.0, label="Measured (real cell)")
@@ -419,8 +414,8 @@ def main():
         plt.savefig(os.path.join(RESULTS_DIR, "panasonic_1rc_vs_2rc.png"),
                     dpi=130, bbox_inches="tight")
     else:
-        print("Muy pocos pulsos con relajacion bi-exponencial resuelta "
-              "(<5) -- no se genera comparacion 2-RC para este dataset.")
+        print("Too few pulses with a resolved bi-exponential relaxation "
+              "(< 5); no two-RC comparison for this dataset.")
 
     csv_path = os.path.join(RESULTS_DIR, "validation_vs_panasonic18650pf.csv")
     np.savetxt(csv_path,
@@ -429,9 +424,9 @@ def main():
                header="t_s,current_a,v_measured,v_simulated,error_mv,soc_reference",
                delimiter=",", comments="")
 
-    # Curva OCV y parametros ajustados, para que el harness de validacion en
-    # C++ (validate_cpp_plugin.cc) use EXACTAMENTE los mismos valores sin
-    # tener que re-implementar la extraccion/ajuste en C++ tambien.
+    # OCV curve and fitted parameters, so that the C++ validation harness
+    # (validate_cpp_plugin.cc) uses EXACTLY the same values without
+    # reimplementing the extraction and the fit in C++.
     ocv_csv_path = os.path.join(RESULTS_DIR, "fitted_ocv_curve.csv")
     np.savetxt(ocv_csv_path, np.column_stack([soc_grid, v_grid]),
                header="soc,voltage", delimiter=",", comments="")
@@ -439,7 +434,7 @@ def main():
     with open(params_path, "w") as f:
         f.write("param,value\n")
         f.write(f"capacity_ah,{capacity_ah}\n")
-        f.write(f"r0_ohm,{r0_median}\n")  # fallback/referencia -- el C++ usa la curva si existe
+        f.write(f"r0_ohm,{r0_median}\n")  # fallback; the C++ harness uses the curve if present
         f.write(f"r1_ohm,{r1_median}\n")
         f.write(f"c1_farad,{c1}\n")
 
@@ -478,12 +473,12 @@ def main():
     fig_path = os.path.join(RESULTS_DIR, "validation_vs_panasonic18650pf.png")
     plt.savefig(fig_path, dpi=130, bbox_inches="tight")
     print(f"\nCSV: {csv_path}")
-    print(f"Figura: {fig_path}")
+    print(f"Figure: {fig_path}")
 
-    print("\n--- Parametros ajustados (para el plugin / calculations.md) ---")
+    print("\n--- Fitted parameters (for the plugin SDF) ---")
     print(f"capacity_ah = {capacity_ah:.3f}")
-    print(f"r0_ohm (mediana, fallback) = {r0_median:.4f}")
-    print(f"r1_ohm (mediana, fallback) = {r1_median:.4f}")
+    print(f"r0_ohm (median, fallback) = {r0_median:.4f}")
+    print(f"r1_ohm (median, fallback) = {r1_median:.4f}")
     print(f"c1_farad = {c1:.1f}")
 
 

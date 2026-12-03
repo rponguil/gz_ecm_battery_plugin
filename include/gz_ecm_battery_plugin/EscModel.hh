@@ -75,6 +75,37 @@ class EscModel
     this->s = 0.0;
   }
 
+  /// \brief Terminal voltage that Step(_currentA, ...) would return now,
+  /// without advancing the state. Used to find the charge current that
+  /// holds a voltage limit (constant-voltage phase).
+  public: double PredictVoltage(double _currentA) const
+  {
+    double sign = this->s;
+    if (std::abs(_currentA) > 1e-9)
+      sign = (_currentA > 0.0) ? 1.0 : -1.0;
+    const double socClamped = std::clamp(this->z, 0.0, 1.0);
+    const double r1Eff = this->hasR1Curve
+        ? this->r1Curve.Eval(socClamped) : this->p.r1;
+    const double voltage = this->ocv.Eval(socClamped) +
+        this->p.hystM0 * sign + this->p.hystM * this->h -
+        r1Eff * this->iR1 - this->p.r2 * this->iR2 -
+        this->SeriesResistance() * _currentA;
+    return std::max(voltage, 0.0);
+  }
+
+  /// \brief Series resistance R0 at the current state of charge [Ohm].
+  public: double SeriesResistance() const
+  {
+    const double socClamped = std::clamp(this->z, 0.0, 1.0);
+    return this->hasR0Curve ? this->r0Curve.Eval(socClamped) : this->p.r0;
+  }
+
+  /// \brief Open-circuit voltage at the current state of charge [V].
+  public: double OpenCircuitVoltage() const
+  {
+    return this->ocv.Eval(std::clamp(this->z, 0.0, 1.0));
+  }
+
   /// \brief Advance one time step. `_currentA` positive = discharge.
   /// Returns terminal voltage. Mirrors ESCModel.step() exactly.
   public: double Step(double _currentA, double _dt)

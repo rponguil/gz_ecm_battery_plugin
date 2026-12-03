@@ -48,7 +48,7 @@ from validate_against_osf_molicel import extract_ocv_from_rests  # noqa: E402
 from esc_battery_model import ESCModel, ESCParams  # noqa: E402
 from paper_numbers import record
 
-# (etiqueta, archivo, temperatura en degC)
+# (label, file, temperature in degC)
 CASES = [
     ("-20 degC", "hppc_n20degC.mat", -20),
     ("-10 degC", "hppc_n10degC.mat", -10),
@@ -171,7 +171,7 @@ def main():
             continue
         r = run_one(path)
         if r is None:
-            print(f"{label:>9} | (no se pudo parametrizar con este archivo)")
+            print(f"{label:>9} | (could not be parameterized from this file)")
             continue
         rows.append((label, temp, r))
         print(f"{label:>9} | {r['rmse_mv']:6.2f}mV | {r['max_mv']:6.1f}mV |"
@@ -180,7 +180,7 @@ def main():
               f" {r['ocv_floor']:.3f}V vs {r['v_floor']:.3f}V")
 
     if not rows:
-        print("\nNo hay archivos para evaluar.")
+        print("\nNo files to evaluate.")
         return
 
     rm = [r["rmse_mv"] for _, _, r in rows]
@@ -209,9 +209,9 @@ def main():
                   f"vs {by_t[-20]['rmse_mv']:.1f} mV re-parameterized "
                   f"({xfer / by_t[-20]['rmse_mv']:.1f}x worse)")
 
-    print("\nR0 crece al bajar la temperatura, como debe: la celda es mas")
-    print("resistiva en frio. El modelo se re-parametriza por temperatura;")
-    print("no se asume que los parametros de 25 degC valgan a -20 degC.")
+    print("\nR0 grows as the temperature falls, as it should: the cell is more")
+    print("resistive in the cold. The model is re-parameterized per temperature;")
+    print("the 25 degC parameters are not assumed to hold at -20 degC.")
 
     # --- figura resumen ---
     temps = [t for _, t, _ in rows]

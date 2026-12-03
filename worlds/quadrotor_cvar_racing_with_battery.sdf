@@ -62,7 +62,7 @@
         <hysteresis_m0>0.003</hysteresis_m0>
         <hysteresis_gamma>50.0</hysteresis_gamma>
         <coulombic_efficiency>0.998</coulombic_efficiency>
-        <power_load>18.5</power_load> <!-- ~5A @ 3.7V nominal: pulso 2C, ver calculations.md -->
+        <power_load>18.5</power_load> <!-- about 5 A at 3.7 V: a 2C pulse on this 2.5 Ah cell -->
         <start_draining>true</start_draining>
         <smooth_current_tau>0.1</smooth_current_tau>
 

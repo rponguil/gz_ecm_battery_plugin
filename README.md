@@ -5,9 +5,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A **chemistry-agnostic** Equivalent-Circuit-Model (ECM) battery plugin for **Gazebo Sim**
-(tested on Gazebo Harmonic, `gz-sim8`), implementing Plett's "Enhanced Self-Correcting" (ESC)
-model — one RC polarization branch plus dynamic/instantaneous hysteresis — as a **drop-in
-alternative to the stock `LinearBatteryPlugin`**.
+(tested on Gazebo Harmonic, Ionic and Jetty, with or without ROS 2), implementing Plett's
+"Enhanced Self-Correcting" (ESC) model — up to two RC polarization branches plus
+dynamic/instantaneous hysteresis — for a single cell or a pack of identical cells, as a
+**drop-in alternative to the stock `LinearBatteryPlugin`**. It adds what a battery system has
+around its cells: series/parallel packs, a constant-current/constant-voltage charger and a
+low-voltage cutoff, and it takes its load from SDF, from other Gazebo systems or from a topic.
 
 Verified: **no drone-racing/agile-flight simulation framework we surveyed ships with any
 battery model at all** — not Aerostack2 (CVAR-UPM), not Flightmare (UZH-RPG). Even Gazebo's own
@@ -21,64 +24,79 @@ model a different cell chemistry.
 `V = e0 + e1*(1 - q/c) - r*i` is a single series resistance and a **linear** OCV curve. Real
 Li-ion cells have a non-linear OCV(SOC) curve, a slow polarization/diffusion dynamic a single
 resistor can't capture, and charge/discharge hysteresis. This plugin adds exactly those three
-things while keeping the same consumer/power-load/topic mechanics as `LinearBatteryPlugin`, so
-swapping between them only requires SDF changes, not a different simulation setup.
+things while keeping the interface of `LinearBatteryPlugin`: the same SDF parameters for the
+shared subset, the same `BatteryState` topic, `BatterySoC` component and `BatteryPowerLoad`
+consumers, the same draining topics and recharge services, and the same rule that draining
+starts when the model is commanded to move. Swapping between them is an SDF edit (see
+[SDF parameters](#sdf-parameters)).
 
 ## Build
 
-Dependencies: Gazebo Sim (`gz-sim8`/Harmonic), a C++17 compiler, and the ZeroMQ C++ headers
-that `gz-transport13` needs but the `gz-harmonic` metapackage does not pull in:
+Gazebo Harmonic (`gz-sim8`), Ionic (`gz-sim9`) or Jetty (`gz-sim10`), a C++17 compiler, and
+the ZeroMQ C++ headers that `gz-transport` needs but the Gazebo metapackages do not pull in:
 
 ```bash
-sudo apt install gz-harmonic cppzmq-dev libzmq3-dev cmake build-essential
+sudo apt install gz-harmonic cppzmq-dev libzmq3-dev cmake build-essential   # or gz-ionic, gz-jetty
 sudo apt install libgtest-dev        # optional, enables the unit tests
 ```
 
 Without `cppzmq-dev` the CMake configure step fails with `Target "CPPZMQ::CPPZMQ" not found`.
-This bites only on clean systems — a machine that has ever built Gazebo from source already
-has it.
-
-No ROS 2 dependency in the plugin code itself, but it builds fine inside a ROS 2 workspace
-via `colcon` too (has a `package.xml`).
-
-A pinned environment is available if you prefer not to touch your system:
 
 ```bash
-docker build -t gz_ecm_battery_plugin .
-docker run --rm gz_ecm_battery_plugin all    # unit tests + end-to-end test
+# plain CMake: the Gazebo release is detected, or set it with -DGZ_VERSION=harmonic|ionic|jetty
+cmake -S . -B build && cmake --build build
+export GZ_SIM_SYSTEM_PLUGIN_PATH=$PWD/build:$GZ_SIM_SYSTEM_PLUGIN_PATH
 ```
 
-```bash
-# plain CMake
-mkdir build && cd build
-cmake .. && make
+**Inside a ROS 2 workspace** (tested on Jazzy, which pairs with Harmonic), the dependencies are
+the `gz_*_vendor` packages and `rosdep` installs them:
 
-# or, inside a ROS 2 workspace
+```bash
+cd ~/ros2_ws/src && git clone https://github.com/rponguil/gz_ecm_battery_plugin.git && cd ..
+rosdep install --from-paths src --ignore-src -y
 colcon build --packages-select gz_ecm_battery_plugin
+source install/setup.bash      # also adds the plugin to GZ_SIM_SYSTEM_PLUGIN_PATH
+```
+
+The plugin code itself has no ROS 2 dependency.
+
+**In Docker**, with nothing installed on the host:
+
+```bash
+docker build -t gz_ecm_battery_plugin .                                  # Harmonic
+docker build --build-arg GZ_VERSION=jetty -t gz_ecm_battery_plugin:jetty .
+docker run --rm gz_ecm_battery_plugin all    # unit, end-to-end and feature tests
 ```
 
 ## Test
 
-Unit tests (CubicSpline + EscModel invariants: SOC stays in [0,1], voltage never negative,
-RC branches disabled without producing NaN/Inf, SOC-dependent curves override the constant
-fallback correctly, coulombic efficiency applied on charge and not on discharge, hysteresis
-moving opposite to the current sign) run via GTest/CTest, built automatically if
-`libgtest-dev` (or, inside a ROS 2 workspace, `ros-jazzy-gtest-vendor`) is found:
+Unit tests run via GTest/CTest, built automatically if `libgtest-dev` (or, inside a ROS 2
+workspace, `ros-jazzy-gtest-vendor`) is found:
+
+- `test_esc_model`: CubicSpline and EscModel invariants (SOC stays in [0,1], voltage never
+  negative, RC branches disabled without NaN/Inf, SOC-dependent curves override the constant
+  fallback, coulombic efficiency applied on charge and not on discharge, hysteresis moving
+  opposite to the current sign).
+- `test_battery_pack`: a 1S1P pack is bit-identical to the bare cell model; series/parallel
+  scaling of voltage, current and capacity; constant-current charge to full; the
+  constant-voltage phase holds its limit and tapers; the charger feeds the load first; the
+  cutoff latches until a charger is connected.
 
 ```bash
 cd build && ctest --output-on-failure
-# or directly: ./test_esc_model
 ```
 
-These cover the simulator-independent core. The layer the user actually runs — SDF parsing,
-the ECM component, the telemetry topic — is covered by a separate end-to-end test that
-launches the demo world headless and checks the whole path:
+These cover the simulator-independent core. The layer the user actually runs is covered by two
+tests that launch Gazebo headless:
 
 ```bash
-python3 test/test_end_to_end.py
+python3 test/test_end_to_end.py   # SDF -> plugin -> BatteryState topic, demo world
+python3 test/test_features.py     # power-load topic, start on motion, 4S2P pack,
+                                  # CC-CV recharge, low-voltage cutoff
 ```
 
-Both run in CI on every push. The against-real-cell validation
+All of them run in CI on every push, on Harmonic, Ionic and Jetty and in a ROS 2 Jazzy
+workspace. The against-real-cell validation
 (comparing the plugin's output to measured voltage from public battery datasets) is a
 separate, heavier check documented in `validation_data/`. Its Python environment is pinned in
 `validation_data/requirements.txt` (`pip install -r validation_data/requirements.txt`); with
@@ -216,11 +234,55 @@ Compare that last number against your cell's datasheet cutoff. If the cutoff is 
 model cannot reproduce the final part of the discharge, and any decision your simulation
 makes there (return-to-home, mission abort) will be wrong.
 
+## Packs, charging, cutoff and load input
+
+**Packs.** `<capacity>` and every ECM parameter describe **one cell**. `<series_cells>` and
+`<parallel_cells>` build a pack of identical cells: pack voltage = series × cell voltage, each
+cell carries 1/parallel of the pack current, pack capacity = parallel × cell capacity. With
+the default 1S1P the "cell" is the whole battery, which is how worlds written for earlier
+versions are read. `<initial_charge>` and every pack-level limit below refer to the whole
+battery.
+
+**Charging.** With `<enable_recharge>true</enable_recharge>` the charger is connected and
+disconnected through the services (or, with `<recharge_by_topic>`, topics)
+`/model/<model>/battery/<battery>/recharge/start` and `.../recharge/stop`, as in
+`LinearBatteryPlugin`. The charger delivers `<charge_current>` amperes (or
+capacity / `<charging_time>`, the `LinearBatteryPlugin` form) and, if `<charge_voltage_limit>`
+is set, switches to constant voltage when the terminal voltage reaches it; charging ends when
+the current falls below `<charge_termination_current>` (default: a tenth of the charge
+current) or the state of charge reaches 1. The charger supplies the loads first, so a robot
+that keeps working on the charger charges more slowly, or still discharges. The coulombic
+efficiency applies to the charge.
+
+**Low-voltage cutoff.** With `<cutoff_voltage>` set, a pack whose terminal voltage falls below
+it while discharging is cut off, as a battery management system or an ESC low-voltage
+protection would do: it stops delivering current until a charger is connected. Gazebo's
+Physics, Sensors and Thruster systems stop a model's joints, sensors and thrusters when its
+`BatterySoC` component is at or below zero; the plugin reports 0 there while cut off, while the
+`BatteryState` message keeps the true state of charge. Without a cutoff the same happens when
+the state of charge reaches zero.
+
+**Load input.** The load is the sum of `<power_load>`, the `BatteryPowerLoad` components that
+other systems attach to the battery, and the last value received on the power-load topic
+(`gz.msgs.Double`, watts; default `/model/<model>/battery/<battery>/power_load`, set another
+with `<power_load_topic>`). A positive value on that topic also starts draining. This is how a
+flight stack, a ROS 2 node or a script feeds a time-varying load:
+
+```bash
+gz topic -t /model/pack_6s3p/battery/ncr18650pf_6s3p/power_load -m gz.msgs.Double -p "data: 350"
+```
+
+**Telemetry.** `BatteryState` on `/model/<model>/battery/<battery>/state`, at most 50 Hz: header
+with the simulation time, terminal voltage, current (positive = discharge, or negative with
+`<invert_current_sign>`, the ROS `sensor_msgs/BatteryState` convention), charge and capacity in
+Ah, state of charge as a fraction in [0, 1], and status `DISCHARGING`, `CHARGING`, `FULL` or
+`NOT_CHARGING`. With ROS 2, `ros_gz_bridge` maps it to `sensor_msgs/msg/BatteryState`.
+
 ## Try it
 
 ```bash
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$PWD/build:$GZ_SIM_SYSTEM_PLUGIN_PATH   # plain cmake build
-# or, if built via colcon: source install/setup.bash (plugin path is set automatically)
+# or, if built with colcon: source install/setup.bash (sets the plugin path)
 
 gz sim worlds/ecm_battery_demo.sdf
 ```
@@ -229,6 +291,11 @@ Watch the battery state live:
 ```bash
 gz topic -e -t /model/battery_test_box/battery/lir18650_esc/state
 ```
+
+`worlds/battery_pack_6s3p_ncr18650pf.sdf` is a 6S3P pack (about 8.3 Ah, 22 V) of Panasonic
+NCR18650PF cells, the cell validated in `validation_data/`, with the parameters fitted there,
+a 15 V cutoff and a CC-CV charger at the datasheet limits. Its header comment shows how to
+drive its load from a topic and start the charger.
 
 There's also a second, more interesting example: `worlds/quadrotor_cvar_racing_with_battery.sdf`
 attaches this plugin to CVAR-UPM's own racing drone model (`quadrotor_cvar_racing`, from
@@ -245,21 +312,28 @@ before launching.
 
 ## SDF parameters
 
-Two groups: the ones inherited from `LinearBatteryPlugin`, which keep their
+Three groups: the ones shared with `LinearBatteryPlugin`, which keep their
 original meaning so that migrating a world is an SDF edit rather than a
-redesign, and the ECM-specific ones.
+redesign; the ECM parameters of one cell; and the pack, charger, cutoff and
+load-input parameters.
 
 ### Inherited from LinearBatteryPlugin
 
 | Parameter | Meaning | Units | Default |
 |---|---|---|---|
 | `<battery_name>` | Name of the battery this plugin drives | — | **required** |
-| `<capacity>` | Nominal cell capacity | Ah | **required** |
-| `<voltage>` | Initial terminal voltage | V | OCV at SOC = 1 |
-| `<initial_charge>` | Charge at start, clamped to `<capacity>` | Ah | `<capacity>` (SOC = 1) |
+| `<capacity>` | Capacity of one cell (of the whole battery with the default 1S1P) | Ah | **required** |
+| `<voltage>` | Initial terminal voltage reported before the first step | V | rest voltage at `<initial_charge>` |
+| `<initial_charge>` | Charge of the whole battery at start, clamped to the pack capacity | Ah | pack capacity (SOC = 1) |
 | `<power_load>` | Constant load registered at startup; the `BatteryPowerLoad` components of other systems are added to it | W | `0` (external loads only) |
 | `<smooth_current_tau>` | Time constant of the first-order lag applied to the current demanded by the world's power loads, **before** it reaches the ECM. It shapes the model's input, not its state: the RC branches, hysteresis and coulomb counting all see the smoothed current. Values <= 0 are rejected and replaced by the default. | s | `1.0` |
-| `<start_draining>` | Whether the battery starts discharging immediately | bool | `false` |
+| `<start_draining>` | Start discharging immediately. Otherwise draining starts when a joint of the model is commanded to move, when a draining topic receives a message, or when the power-load topic receives a positive value | bool | `false` |
+| `<power_draining_topic>` | Topic (repeatable); any message starts draining | — | none |
+| `<stop_power_draining_topic>` | Topic (repeatable); any message stops draining | — | none |
+| `<enable_recharge>` | Advertise the recharge start/stop services | bool | `false` |
+| `<charging_time>` | Charge current = pack capacity / this time (ignored if `<charge_current>` is set) | h | — |
+| `<recharge_by_topic>` | Also accept recharge start/stop as topics | bool | `false` |
+| `<invert_current_sign>` | Publish discharge current as negative (ROS convention) | bool | `false` |
 
 ### ECM-specific
 
@@ -276,18 +350,30 @@ redesign, and the ECM-specific ones.
 | `<r0_point soc="..." ohm="...">` | Optional SOC-dependent R0 curve; overrides `<r0>` when present | —, Ohm | unset |
 | `<r1_point soc="..." ohm="...">` | Optional SOC-dependent R1 curve; overrides `<r1>` when present | —, Ohm | unset |
 
+### Pack, charger, cutoff and load input
+
+| Parameter | Meaning | Units | Default |
+|---|---|---|---|
+| `<series_cells>` | Cells in series | — | `1` |
+| `<parallel_cells>` | Cells in parallel | — | `1` |
+| `<cutoff_voltage>` | Pack voltage below which the battery is cut off while discharging (<= 0 disables) | V | `0` |
+| `<charge_current>` | Charger current, constant-current phase | A | — |
+| `<charge_voltage_limit>` | Charger voltage limit; enables the constant-voltage phase (<= 0: constant current to full) | V | `0` |
+| `<charge_termination_current>` | End of charge in the constant-voltage phase | A | charge current / 10 |
+| `<power_load_topic>` | Power-load topic (`gz.msgs.Double`, W) | — | `/model/<model>/battery/<battery>/power_load` |
+
 Defaults are the values in `src/EscBatteryPlugin.cc`; a disabled RC branch holds
 its current at zero rather than dividing by its time constant, so leaving `r1`
 and `r2` at their defaults gives a pure OCV-plus-series-resistance model.
 
-See `worlds/ecm_battery_demo.sdf` for a complete working example.
+See `worlds/ecm_battery_demo.sdf` (one cell) and `worlds/battery_pack_6s3p_ncr18650pf.sdf`
+(pack, charger and cutoff) for complete working examples.
 
 ## Relationship to other work in this line of research
 
-- Math ported 1:1 from the validated Python reference implementation used to produce the
-  RMSE numbers reported in the `Dron_PX4_ROS2` project (`esc_battery_model.py`, itself
-  following Plett 2015 Chapter 2). This plugin is the **live, in-simulation** version of that
-  same model.
+- Math ported 1:1 from the Python reference implementation in
+  `validation_data/esc_battery_model.py` (Plett 2015, Chapter 2), which produces every RMSE
+  number reported here. This plugin is the **live, in-simulation** version of that same model.
 - Built to attach to any Gazebo model — including `aerostack2`'s `quadrotor_cvar_racing` and
   `x500`, neither of which ship with any battery plugin (verified by inspecting their SDF
   descriptions at `aerostack2` commit `d8b150a`, 31 August 2026).
@@ -311,7 +397,9 @@ See `CITATION.cff`. Archived on Zenodo with a permanent DOI:
 
 Repository: https://github.com/rponguil/gz_ecm_battery_plugin
 
-**Corrections in v1.3.1.** (1) Versions 1.0.0–1.3.0 applied `<coulombic_efficiency>` when the
+**Changes in v1.4.0.** Corrections first, then what is new.
+
+(1) Versions 1.0.0–1.3.0 applied `<coulombic_efficiency>` when the
 current was positive (discharge) instead of negative (charge), so a value below 1 made a
 discharge draw *less* charge than it should and left charging lossless. The article describes
 that earlier behaviour ("applied on discharge only", section *Software functionalities*). No
@@ -344,6 +432,26 @@ logged "failed to set consumer power load". The consumer is now always registere
 initial load of 0 W when `<power_load>` is absent, so external loads drain the battery as
 intended. Worlds that declare `<power_load>`, including both examples in `worlds/`, behave
 exactly as before.
+
+(4) **Behaviour change.** Draining now also starts when a joint of the model is commanded to
+move, as in `LinearBatteryPlugin`. Up to 1.3.0 a world without `<start_draining>true` never
+drained, so a world migrated from the stock plugin kept a full battery. Worlds that set
+`<start_draining>true`, including both examples, are unaffected.
+
+(5) Installation. Up to 1.3.0 `package.xml` declared dependencies that `rosdep` cannot resolve
+and the build looked only for `gz-sim8`, so in a clean ROS 2 workspace neither `rosdep install`
+nor `colcon build` succeeded, and the claim that colcon sets the plugin path was not true. The
+dependencies are now the `gz_*_vendor` packages, an environment hook adds the plugin to
+`GZ_SIM_SYSTEM_PLUGIN_PATH`, and the build supports Harmonic, Ionic and Jetty.
+
+New in 1.4.0: the rest of the `LinearBatteryPlugin` interface (draining topics, recharge
+services and topics, `<invert_current_sign>`, a simulation-time header and the `CHARGING` and
+`FULL` states in `BatteryState`); series/parallel packs; a constant-current/constant-voltage
+charger; a low-voltage cutoff; the power-load topic; a 6S3P example world; feature tests in
+Gazebo; CI on Harmonic, Ionic, Jetty and ROS 2 Jazzy; a pinned Python environment for
+`validation_data/` (`requirements.txt`, also installed in the Docker image). The ECM equations
+are unchanged: the C++ validation harness gives byte-identical output, and with the default
+1S1P pack the plugin steps the same model as before.
 
 ## License
 

@@ -1,18 +1,16 @@
-"""Modelo ESC (Enhanced Self-Correcting) de celda Li-ion -- Plett (2015), Cap. 2.
+"""ESC (Enhanced Self-Correcting) model of a Li-ion cell -- Plett (2015), Ch. 2.
 
-Portado tal cual (misma matematica, sin reinventarla) desde
-`OTROS/3. Research/12. Baterias/notebooks/ch02_equivalent_circuit_models.ipynb`
-(clase `ESCModel` / `ESCModel_nRC` del notebook), reescrito como modulo reutilizable
-tanto por un nodo ROS2 en vivo (`esc_battery_node.py`) como por el script de comparacion
-offline (`scripts/compare_and_plot.py`) -- una sola fuente de verdad para el modelo.
+Python reference implementation of the model the plugin runs in C++
+(include/gz_ecm_battery_plugin/EscModel.hh): same equations, same state update
+order. The validation scripts in this directory use it as the single source of
+truth for the model.
 
-Referencia: Gregory L. Plett, *Battery Management Systems, Volume 1: Battery Modeling*,
-Artech House, 2015, Cap. 2 (Equivalent-Circuit Models).
+Reference: Gregory L. Plett, *Battery Management Systems, Volume 1: Battery
+Modeling*, Artech House, 2015, Ch. 2 (Equivalent-Circuit Models).
 
-Diferencia respecto al demo del notebook: la curva OCV(SOC) de abajo es representativa de
-una celda Li-ion NMC/grafito (18650, ~3.6V nominal, 4.2V full), no la LiFePO4 usada como
-demo en el notebook -- es la quimica tipica de un pack LiPo/Li-ion de dron (ver BOM.md), la
-LiFePO4 del notebook original tiene una curva mucho mas plana y no es representativa aqui.
+The default OCV(SOC) curve below is representative of an NMC/graphite Li-ion
+cell (18650, about 3.6 V nominal, 4.2 V full), the usual chemistry of a
+multirotor Li-ion/LiPo pack. An LiFePO4 curve would be much flatter.
 """
 
 from dataclasses import dataclass, field
@@ -20,10 +18,9 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.interpolate import interp1d
 
-# OCV(SOC) para celda Li-ion NMC/grafito, 18650-tipo (curva tipica, ver
-# 00_index.ipynb -> "Typical Li-ion Cell Parameters (NMC/Graphite, 18650-type)":
-# V_nom=3.6V. Puntos de referencia de forma de curva NMC estandar en la literatura
-# (p.ej. parametrizacion tipo Chen 2020, tambien citada en 00_index.ipynb).
+# OCV(SOC) of an 18650-type NMC/graphite Li-ion cell, V_nom = 3.6 V. The points
+# follow the standard shape of NMC curves in the literature (e.g. the Chen 2020
+# parameterization).
 _NMC_SOC_POINTS = np.array([0.00, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50,
                              0.60, 0.70, 0.80, 0.90, 0.95, 1.00])
 _NMC_OCV_POINTS = np.array([3.00, 3.30, 3.45, 3.55, 3.62, 3.68, 3.72,
@@ -36,54 +33,52 @@ NMC_OCV_FUNC = interp1d(_NMC_SOC_POINTS, _NMC_OCV_POINTS, kind="cubic",
 
 @dataclass
 class ESCParams:
-    """Parametros de celda -- misma celda LIR18650 que usa el demo oficial de Gazebo
-    (`examples/worlds/linear_battery_demo.sdf`, rama gz-sim8: "Li-ion battery spec from
-    LIR18650 datasheet") para que la comparacion sea sobre la MISMA celda fisica, no dos
-    celdas distintas con parametros inventados por separado.
+    """Cell parameters. The defaults describe the same LIR18650 cell as Gazebo's
+    own demo (`examples/worlds/linear_battery_demo.sdf`, gz-sim8 branch: "Li-ion
+    battery spec from LIR18650 datasheet"), so that the two models are compared
+    on the SAME physical cell rather than on two cells with separately invented
+    parameters.
 
-    R0+R1 = 0.07 Ohm = la resistencia serie total que usa el modelo lineal de Gazebo
-    (`resistance` en el SDF) -- el ESC divide esa misma resistencia total en una
-    componente instantanea (R0) y una de relajacion/difusion (R1*rama RC), que es
-    exactamente la riqueza fisica que al modelo lineal le falta por diseno.
+    R0 + R1 = 0.07 Ohm, the total series resistance of Gazebo's linear model
+    (`resistance` in the SDF). The ESC model splits that same resistance into an
+    instantaneous part (R0) and a relaxation/diffusion part (R1 with its RC
+    branch): the physical detail the linear model lacks by design.
     """
 
-    capacity_ah: float = 2.5       # Q -- igual a <capacity> del demo de Gazebo
-    r0_ohm: float = 0.050          # resistencia serie instantanea [Ohm] (usado si r0_func es None)
-    r1_ohm: float = 0.020          # resistencia de la rama RC 1 (difusion lenta) [Ohm] (usado si r1_func es None)
-    c1_farad: float = 4000.0       # capacitancia de la rama RC 1 [F] (tau ~= 80s, celda pequena)
-    # Rama RC 2 (opcional, r2_ohm=0 = desactivada = comportamiento previo sin
-    # cambios). Motivada por validacion contra 2 datasets reales
-    # independientes (Panasonic 18650PF y Molicel 21700-P42A, ver
-    # Dron_Racing_UPM/gz_ecm_battery_plugin/PAPER_DRAFT_OUTLINE.md): ambos
-    # muestran el mismo patron de error grande solo en SOC muy bajo/corriente
-    # muy alta -- consistente con la literatura de que una sola rama RC no
-    # separa bien la dinamica rapida (transferencia de carga) de la lenta
-    # (difusion); dos ramas RC reducen el error maximo de forma consistente
-    # en varios estudios comparativos publicados.
-    r2_ohm: float = 0.0            # resistencia de la rama RC 2 (transferencia de carga, mas rapida) [Ohm]
-    c2_farad: float = 100.0        # capacitancia de la rama RC 2 [F]
-    hyst_m: float = 0.010          # M, amplitud histeresis dinamica [V]
-    hyst_m0: float = 0.003         # M0, amplitud histeresis instantanea [V]
-    hyst_gamma: float = 50.0       # tasa de decaimiento de histeresis
-    coulombic_eff: float = 0.998   # eta, eficiencia coulombica al cargar
+    capacity_ah: float = 2.5       # Q, same as <capacity> in Gazebo's demo
+    r0_ohm: float = 0.050          # instantaneous series resistance [Ohm] (used if r0_func is None)
+    r1_ohm: float = 0.020          # RC branch 1 resistance (slow diffusion) [Ohm] (used if r1_func is None)
+    c1_farad: float = 4000.0       # RC branch 1 capacitance [F] (tau ~= 80 s, small cell)
+    # RC branch 2 (optional; r2_ohm = 0 disables it). Motivated by the
+    # validation against two independent measured datasets (Panasonic 18650PF
+    # and Molicel 21700-P42A): both show the same pattern of large error only
+    # at very low SOC / very high current, consistent with the literature: a
+    # single RC branch does not separate the fast dynamic (charge transfer)
+    # from the slow one (diffusion), and two branches reduce the maximum error
+    # in published comparative studies.
+    r2_ohm: float = 0.0            # RC branch 2 resistance (charge transfer, faster) [Ohm]
+    c2_farad: float = 100.0        # RC branch 2 capacitance [F]
+    hyst_m: float = 0.010          # M, dynamic hysteresis amplitude [V]
+    hyst_m0: float = 0.003         # M0, instantaneous hysteresis amplitude [V]
+    hyst_gamma: float = 50.0       # hysteresis decay rate
+    coulombic_eff: float = 0.998   # eta, coulombic efficiency on charge
     ocv_func: callable = field(default=NMC_OCV_FUNC)
-    # Opcionales: R0(SOC)/R1(SOC) -- si se proveen, reemplazan a r0_ohm/r1_ohm
-    # como funcion del SOC en vez de constante. None = comportamiento previo
-    # sin cambios (celdas reales tienen impedancia mayor en los extremos de
-    # SOC; ver validation_data/validate_against_panasonic18650pf.py en
-    # Dron_Racing_UPM para el ajuste real que motiva esto).
+    # Optional R0(SOC) / R1(SOC): when given, they replace r0_ohm / r1_ohm.
+    # None keeps the constants. Real cells have higher impedance at the SOC
+    # extremes; validate_against_panasonic18650pf.py fits these curves.
     r0_func: callable = None
     r1_func: callable = None
 
 
 class ESCModel:
-    """Modelo ESC de una rama RC + histeresis dinamica + instantanea (Plett Cap. 2).
+    """ESC model with RC branches and dynamic + instantaneous hysteresis
+    (Plett Ch. 2).
 
-    Uso en vivo (nodo ROS2): crear una instancia, llamar `step(i, dt)` en cada
-    iteracion -- mantiene su propio estado interno (z, iR, h).
+    Step by step: create an instance and call `step(i, dt)` every iteration;
+    it keeps its own internal state (z, iR, h).
 
-    Uso offline (comparacion/notebook): `simulate(current_profile, dt)` corre el
-    modelo completo sobre un array de corriente y devuelve las trayectorias.
+    Whole profile: `simulate(current_profile, dt)` runs the model over an
+    array of currents and returns the trajectories.
     """
 
     def __init__(self, params: ESCParams, z0: float = 1.0):
@@ -104,19 +99,19 @@ class ESCModel:
 
     @staticmethod
     def _f_rc(dt: float, r: float, c: float) -> float:
-        # r<=0 => rama desactivada (evita division por cero); la corriente de
-        # esa rama se mantiene en 0 en step().
+        # r <= 0 disables the branch (avoids a division by zero); its current
+        # is held at 0 in step().
         if r <= 0.0:
             return 0.0
         return np.exp(-dt / (r * c))
 
     def step(self, current_a: float, dt: float) -> float:
-        """Avanza un paso de tiempo. `current_a` positivo = descarga. Devuelve v[k]."""
-        # eta (carga que sale / carga que entra) se aplica solo al CARGAR, que con
-        # la convencion positiva = descarga es current_a < 0; al descargar eta = 1
-        # (Plett 2015, Vol. 1, Ch. 2). Hasta v1.3.0 decia `current_a > 0`, es
-        # decir, se aplicaba a la descarga; con eta = 1.0 (todas las validaciones)
-        # no tenia efecto.
+        """Advance one time step. Positive `current_a` = discharge. Returns v[k]."""
+        # eta (charge out / charge in) applies only while CHARGING, which with
+        # the positive-discharge convention is current_a < 0; on discharge
+        # eta = 1 (Plett 2015, Vol. 1, Ch. 2). Up to v1.3.0 this read
+        # `current_a > 0`, i.e. it was applied to discharge; with eta = 1.0
+        # (every validation) it had no effect.
         eta = self.p.coulombic_eff if current_a < 0 else 1.0
         soc_clamped = np.clip(self.z, 0.0, 1.0)
         r0 = self.p.r0_func(soc_clamped) if self.p.r0_func is not None else self.p.r0_ohm
@@ -145,7 +140,7 @@ class ESCModel:
         return float(v)
 
     def simulate(self, current_profile: np.ndarray, dt: float, z0: float = 1.0):
-        """Corre el modelo sobre un perfil de corriente completo (uso offline)."""
+        """Run the model over a whole current profile."""
         self.reset(z0)
         n = len(current_profile)
         t = np.arange(n) * dt
