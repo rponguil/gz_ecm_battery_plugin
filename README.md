@@ -80,7 +80,11 @@ python3 test/test_end_to_end.py
 
 Both run in CI on every push. The against-real-cell validation
 (comparing the plugin's output to measured voltage from public battery datasets) is a
-separate, heavier check documented in `validation_data/`.
+separate, heavier check documented in `validation_data/`. Its Python environment is pinned in
+`validation_data/requirements.txt` (`pip install -r validation_data/requirements.txt`); with
+those versions the validators reproduce `validation_data/results/paper_numbers.json` on x86-64
+Linux, and the same numbers were obtained with numpy 2.5.3 (x86-64) and numpy 2.2.6 with
+scipy 1.15.3 (ARM64).
 
 ## Validated envelope
 
@@ -253,7 +257,7 @@ redesign, and the ECM-specific ones.
 | `<capacity>` | Nominal cell capacity | Ah | **required** |
 | `<voltage>` | Initial terminal voltage | V | OCV at SOC = 1 |
 | `<initial_charge>` | Charge at start, clamped to `<capacity>` | Ah | `<capacity>` (SOC = 1) |
-| `<power_load>` | Constant load registered at startup | W | none added |
+| `<power_load>` | Constant load registered at startup; the `BatteryPowerLoad` components of other systems are added to it | W | `0` (external loads only) |
 | `<smooth_current_tau>` | Time constant of the first-order lag applied to the current demanded by the world's power loads, **before** it reaches the ECM. It shapes the model's input, not its state: the RC branches, hysteresis and coulomb counting all see the smoothed current. Values <= 0 are rejected and replaced by the default. | s | `1.0` |
 | `<start_draining>` | Whether the battery starts discharging immediately | bool | `false` |
 
@@ -332,6 +336,14 @@ headline same-session results (33.4–34.3 mV) and every other number in
 = 0: in the tests run for this correction, changing that single point moved them between about
 77 and 123 mV, so they illustrate the effect of OCV provenance and should not be read as
 accuracy figures.
+
+(3) Up to 1.3.0 the plugin registered its battery consumer only when the SDF declared
+`<power_load>`. Without that element, the `BatteryPowerLoad` components that other systems
+attach to the battery were never applied: the battery stayed at full charge and every step
+logged "failed to set consumer power load". The consumer is now always registered, with an
+initial load of 0 W when `<power_load>` is absent, so external loads drain the battery as
+intended. Worlds that declare `<power_load>`, including both examples in `worlds/`, behave
+exactly as before.
 
 ## License
 

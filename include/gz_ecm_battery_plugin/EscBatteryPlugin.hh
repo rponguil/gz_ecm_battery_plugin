@@ -42,8 +42,9 @@ namespace gz_ecm_battery_plugin
   /// ## System parameters
   /// Same as LinearBatteryPlugin: `<battery_name>`, `<voltage>`,
   /// `<capacity>` (Ah), `<initial_charge>` (Ah), `<power_load>` (W),
-  /// `<smooth_current_tau>`, `<start_draining>`, `<power_draining_topic>`,
-  /// `<stop_power_draining_topic>`.
+  /// `<smooth_current_tau>`, `<start_draining>`. The draining topics of
+  /// LinearBatteryPlugin (`<power_draining_topic>`,
+  /// `<stop_power_draining_topic>`) are not implemented.
   ///
   /// New / different from LinearBatteryPlugin:
   /// - `<r0>` series (instantaneous) resistance [Ohm], replaces `<resistance>`.

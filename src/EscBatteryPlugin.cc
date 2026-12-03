@@ -290,18 +290,18 @@ void EscBatteryPlugin::Configure(const gz::sim::Entity &_entity,
       std::bind(&EscBatteryPlugin::OnUpdateVoltage, this,
           std::placeholders::_1));
 
+  // The consumer is always registered: PreUpdate() adds the BatteryPowerLoad
+  // components of other systems to it, so without a consumer those loads
+  // would be ignored and the battery would never discharge.
   if (_sdf->HasElement("power_load"))
-  {
     this->dataPtr->initialPowerLoad = _sdf->Get<double>("power_load");
-    this->dataPtr->consumerId = this->dataPtr->battery->AddConsumer();
-    if (!this->dataPtr->battery->SetPowerLoad(
-            this->dataPtr->consumerId, this->dataPtr->initialPowerLoad))
-      gzerr << "EscBatteryPlugin: failed to set initial power load.\n";
-  }
   else
-  {
-    gzwarn << "EscBatteryPlugin: no <power_load> specified.\n";
-  }
+    gzmsg << "EscBatteryPlugin: no <power_load> specified; the battery is "
+          << "drained only by BatteryPowerLoad components of other systems.\n";
+  this->dataPtr->consumerId = this->dataPtr->battery->AddConsumer();
+  if (!this->dataPtr->battery->SetPowerLoad(
+          this->dataPtr->consumerId, this->dataPtr->initialPowerLoad))
+    gzerr << "EscBatteryPlugin: failed to set initial power load.\n";
 
   this->dataPtr->startDraining =
       _sdf->Get<bool>("start_draining", false).first;
