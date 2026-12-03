@@ -15,10 +15,10 @@
   demanded power on the power-load topic:
     gz topic -t /model/pack_6s3p/battery/ncr18650pf_6s3p/power_load \
              -m gz.msgs.Double -p "data: 350"
-  Recharge:
-    gz service -s /model/pack_6s3p/battery/ncr18650pf_6s3p/recharge/start \
-               --reqtype gz.msgs.Boolean --reptype gz.msgs.Empty \
-               --timeout 1000 --req "data: true"
+  The charger is connected with the service
+    /model/pack_6s3p/battery/ncr18650pf_6s3p/recharge/start
+  (README.md, section "Packs, charging, cutoff and load input", shows the
+  command).
 -->
 <sdf version="1.9">
   <world name="battery_pack_6s3p">

@@ -43,9 +43,28 @@ def run_sim(iterations=200):
         capture_output=True, text=True, timeout=180, env=env)
 
 
+def worlds_are_well_formed():
+    """Every example world must be well-formed XML. Gazebo tolerates some
+    errors (e.g. '--' inside a comment) that xacro, linters and other XML
+    tools reject."""
+    import glob
+    import xml.dom.minidom
+    ok = True
+    for path in sorted(glob.glob(os.path.join(ROOT, "worlds", "*.sdf"))):
+        try:
+            xml.dom.minidom.parse(path)
+        except Exception as exc:  # noqa: BLE001 -- report any parser error
+            print(f"  [FAIL] {os.path.basename(path)} is not well-formed: {exc}")
+            ok = False
+    return ok
+
+
 def main():
     if not os.path.exists(WORLD):
         print(f"FAIL: world not found at {WORLD}")
+        return 1
+    if not worlds_are_well_formed():
+        print("\nEND-TO-END: FAIL")
         return 1
     try:
         proc = run_sim()

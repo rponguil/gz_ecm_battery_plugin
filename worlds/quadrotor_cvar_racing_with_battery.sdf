@@ -2,17 +2,14 @@
 <!--
   Illustrative example for the paper: CVAR-UPM's own racing drone model
   (quadrotor_cvar_racing, from aerostack2/as2_simulation_assets/as2_gazebo_assets)
-  with the ESC battery plugin attached, via SDF <include> + <plugin> override --
-  the model file itself is never modified, same "wrap, don't touch the vendored
-  model" pattern already used for the x500 in Dron_PX4_ROS2. We verified in
-  Dron_Racing_UPM/02_OTROS_REPOS_Y_GAPS.md that this exact model (and every
-  other Aerostack2 drone model) ships with NO battery plugin at all -- this is
-  literally the gap this whole plugin exists to fill.
+  with the ESC battery plugin attached, via SDF <include> + <plugin> override - the model file itself is never modified. This model, like the other
+  Aerostack2 drone models, ships with no battery plugin (checked in their SDF
+  descriptions at aerostack2 commit d8b150a, 31 August 2026).
 
-  Cell parameters: same LIR18650/NMC values as
-  Dron_PX4_ROS2/.../esc_battery_model.py (ESCParams defaults) -- the same
-  cell already used throughout this research line, not the validation
-  datasets' cells (which are physically different form factors).
+  Cell parameters: the ESCParams defaults of validation_data/esc_battery_model.py
+  (the LIR18650 cell of Gazebo's linear_battery_demo.sdf), not the cells of the
+  validation datasets. For a full-size pack see
+  battery_pack_6s3p_ncr18650pf.sdf.
 
   Requires GZ_SIM_RESOURCE_PATH to include the as2_gazebo_assets models/
   directory (for model://quadrotor_cvar_racing to resolve) and the plugin

@@ -3,9 +3,9 @@
   Minimal smoke-test world: one static-ish box model with the ESC battery
   plugin attached, constant power load, start_draining=true so it discharges
   immediately without needing a moving joint to trigger it. Cell parameters
-  below are the SAME validated LIR18650/NMC values already used in
-  dron_px4_battery_models/esc_battery_model.py (ESCParams defaults) -- not
-  placeholders, the actual numbers from the Dron_PX4_ROS2 comparison work.
+  below are the defaults of ESCParams in validation_data/esc_battery_model.py:
+  the LIR18650 cell of Gazebo's own linear_battery_demo.sdf, with its series
+  resistance split into R0 and an RC branch.
 -->
 <sdf version="1.8">
   <world name="ecm_battery_demo">
@@ -62,7 +62,7 @@
         <start_draining>true</start_draining>
         <smooth_current_tau>0.1</smooth_current_tau>
 
-        <!-- OCV(SOC) curve -- identical points to _NMC_SOC_POINTS/_NMC_OCV_POINTS
+        <!-- OCV(SOC) curve - identical points to _NMC_SOC_POINTS/_NMC_OCV_POINTS
              in esc_battery_model.py (NMC/graphite 18650-type cell). -->
         <ocv_point soc="0.00" voltage="3.00"/>
         <ocv_point soc="0.05" voltage="3.30"/>

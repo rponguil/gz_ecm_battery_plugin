@@ -18,7 +18,7 @@ Usage from a validation script:
 
 Then, after running the validators:
 
-    python3 report_paper_numbers.py        # print the manifest
+    python3 -m json.tool results/paper_numbers.json   # print the manifest
 """
 
 import json

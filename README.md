@@ -270,6 +270,8 @@ flight stack, a ROS 2 node or a script feeds a time-varying load:
 
 ```bash
 gz topic -t /model/pack_6s3p/battery/ncr18650pf_6s3p/power_load -m gz.msgs.Double -p "data: 350"
+gz service -s /model/pack_6s3p/battery/ncr18650pf_6s3p/recharge/start \
+  --reqtype gz.msgs.Boolean --reptype gz.msgs.Empty --timeout 1000 --req "data: true"
 ```
 
 **Telemetry.** `BatteryState` on `/model/<model>/battery/<battery>/state`, at most 50 Hz: header
