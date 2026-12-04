@@ -312,6 +312,12 @@ attaches this plugin to CVAR-UPM's own racing drone model (`quadrotor_cvar_racin
 `GZ_SIM_RESOURCE_PATH` to include the `as2_simulation_assets/as2_gazebo_assets/models`
 directory so `model://quadrotor_cvar_racing` resolves.
 
+Worked examples, each with a test that checks what it claims, are in a separate repository,
+[gz_ecm_battery_examples](https://github.com/rponguil/gz_ecm_battery_examples): a PX4 SITL
+x500 flying on the battery model, a ROS 2 rover that returns to its dock and recharges (with a
+simple controller or with Nav2), packs, charging and cutoff in Gazebo alone, and a live ROS 2
+plot of the battery state.
+
 **Troubleshooting: `gz topic -l`/`gz topic -e` show nothing even though the sim is running.**
 This is a gz-transport multicast discovery issue, not a plugin bug -- on machines with
 multiple network interfaces (Docker bridges are a common culprit), the client tool and the
