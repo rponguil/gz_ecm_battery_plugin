@@ -1,6 +1,6 @@
 # Python environment for the scripts in validation_data/.
-# These exact versions reproduce results/paper_numbers.json (v1.3.1) on
-# x86-64 Linux with Python 3.12. The same numbers were also obtained with
+# These exact versions reproduce results/paper_numbers.json (v1.4.0) on
+# x86-64 Linux with Python 3.12. The v1.3.1 numbers were also obtained with
 # numpy 2.5.3 (x86-64) and numpy 2.2.6 / scipy 1.15.3 (ARM64).
 numpy==2.5.1
 scipy==1.18.1

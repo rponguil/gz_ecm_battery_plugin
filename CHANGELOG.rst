@@ -2,8 +2,8 @@
 Changelog for package gz_ecm_battery_plugin
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.4.0 (2026-12-04)
+------------------
 * Series/parallel packs (``<series_cells>``, ``<parallel_cells>``) of identical cells.
 * CC-CV charger: ``<charge_current>`` or ``<charging_time>``, ``<charge_voltage_limit>``,
   ``<charge_termination_current>``; recharge services, or topics with ``<recharge_by_topic>``.
