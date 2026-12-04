@@ -402,7 +402,7 @@ See `CITATION.cff`. Archived on Zenodo with a permanent DOI:
   L. Vasquez-Cevallos, "gz_ecm_battery_plugin: A chemistry-configurable equivalent-circuit
   battery model plugin for Gazebo Sim", *SoftwareX* 36 (2026) 103143,
   [doi:10.1016/j.softx.2026.103143](https://doi.org/10.1016/j.softx.2026.103143)
-- **Archived snapshots**: v1.3.0 — [10.5281/zenodo.22905761](https://doi.org/10.5281/zenodo.22905761) · v1.2.1 — [10.5281/zenodo.22442172](https://doi.org/10.5281/zenodo.22442172) · v1.2.0 — [10.5281/zenodo.22435787](https://doi.org/10.5281/zenodo.22435787) · v1.1.0 — [10.5281/zenodo.22408025](https://doi.org/10.5281/zenodo.22408025)
+- **Archived snapshots**: v1.4.0 — [10.5281/zenodo.24841796](https://doi.org/10.5281/zenodo.24841796) · v1.3.0 — [10.5281/zenodo.22905761](https://doi.org/10.5281/zenodo.22905761) · v1.2.1 — [10.5281/zenodo.22442172](https://doi.org/10.5281/zenodo.22442172) · v1.2.0 — [10.5281/zenodo.22435787](https://doi.org/10.5281/zenodo.22435787) · v1.1.0 — [10.5281/zenodo.22408025](https://doi.org/10.5281/zenodo.22408025)
 
 Repository: https://github.com/rponguil/gz_ecm_battery_plugin
 
