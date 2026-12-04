@@ -88,10 +88,10 @@ int main()
   CubicSpline ocv;
   ocv.Build(ocvCols[0], ocvCols[1]);
 
-  std::cout << "Parametros: capacity=" << params.capacityAh
+  std::cout << "Parameters: capacity=" << params.capacityAh
             << " Ah, R0=" << params.r0 << " Ohm (fallback), R1=" << params.r1
             << " Ohm (fallback), C1=" << params.c1 << " F, "
-            << ocvCols[0].size() << " puntos OCV\n";
+            << ocvCols[0].size() << " OCV points\n";
 
   EscModel model;
   model.Configure(params, ocv);
@@ -104,7 +104,7 @@ int main()
     CubicSpline r0Spline;
     r0Spline.Build(r0Cols[0], r0Cols[1]);
     model.SetR0Curve(r0Spline);
-    std::cout << "Usando R0(SOC): " << r0Cols[0].size() << " puntos\n";
+    std::cout << "Using R0(SOC): " << r0Cols[0].size() << " points\n";
   }
   std::ifstream r1f(dir + "fitted_r1_curve.csv");
   if (r1f.good())
@@ -114,7 +114,7 @@ int main()
     CubicSpline r1Spline;
     r1Spline.Build(r1Cols[0], r1Cols[1]);
     model.SetR1Curve(r1Spline);
-    std::cout << "Usando R1(SOC): " << r1Cols[0].size() << " puntos\n";
+    std::cout << "Using R1(SOC): " << r1Cols[0].size() << " points\n";
   }
 
   // validation_vs_panasonic18650pf.csv:
@@ -154,13 +154,13 @@ int main()
   double rmseVsMeasured = std::sqrt(sumSqErrVsMeasured / n);
   double rmseVsPython = std::sqrt(sumSqErrVsPython / n);
 
-  std::cout << "\nPlugin C++ (EscModel) vs. celda real medida:\n";
+  std::cout << "\nC++ plugin (EscModel) vs. measured cell:\n";
   std::cout << "  RMSE = " << rmseVsMeasured << " mV\n";
-  std::cout << "  error max = " << maxErrVsMeasured << " mV\n";
-  std::cout << "\nPlugin C++ (EscModel) vs. referencia Python "
-            << "(esc_battery_model.py) -- fidelidad del port:\n";
+  std::cout << "  max error = " << maxErrVsMeasured << " mV\n";
+  std::cout << "\nC++ plugin (EscModel) vs. Python reference "
+            << "(esc_battery_model.py), fidelity of the port:\n";
   std::cout << "  RMSE = " << rmseVsPython << " mV "
-            << "(deberia ser ~0 si el port es numericamente fiel)\n";
+            << "(near 0 if the port is numerically faithful)\n";
 
   std::ofstream out(dir + "validation_cpp_plugin.csv");
   out << "t_s,current_a,v_measured,v_sim_python,v_sim_cpp\n";

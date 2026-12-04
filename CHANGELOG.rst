@@ -14,7 +14,8 @@ Forthcoming
 * Fix: the coulombic efficiency is applied on charge, not on discharge.
 * Fix: the battery consumer is registered without ``<power_load>``, so ``BatteryPowerLoad``
   components of other systems drain the battery.
-* Fix: deterministic C/20 pseudo-OCV curve in ``validation_data/``.
+* Fix: the C/20 pseudo-OCV curve in ``validation_data/`` is deterministic, continuous and
+  monotonic; the NCR18650PF OCV points of the 6S3P example world follow it.
 * Installation: ``gz_*_vendor`` dependencies resolvable by rosdep, environment hook that adds
   the plugin to ``GZ_SIM_SYSTEM_PLUGIN_PATH``, builds against Gazebo Harmonic, Ionic and Jetty.
 * README, section "Changes in v1.4.0", gives the details and the affected numbers.

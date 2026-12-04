@@ -63,9 +63,15 @@ def extract_ocv_curve(c20, n_points=41):
     in the dataset's convention), a rest and a charge (I > 0) that reaches
     SOC ~0.88. Each branch is interpolated separately onto the grid and the
     curve is their average, which cancels the ohmic drop and the hysteresis
-    to first order (the C/20 method of Plett 2015, Vol. 1, Ch. 2). Above the
-    highest SOC of the charge only the discharge branch exists, and it is
-    used alone. Rest samples (I = 0) are left out.
+    to first order (the C/20 method of Plett 2015, Vol. 1, Ch. 2). Rest
+    samples (I = 0) are left out.
+
+    Above the highest SOC of the charge only the discharge branch exists. It
+    is shifted up by the half-gap between the branches, interpolated linearly
+    from its value at the end of the charge branch to the offset measured at
+    the start of the discharge (the voltage of the rest that precedes it
+    minus the first discharge voltage), so that the curve stays continuous
+    and rises to the measured rest voltage of the full cell.
 
     Up to v1.3.0 the discharge, rest and charge samples were sorted together
     and interpolated as one set: each grid point took whichever neighbouring
@@ -77,16 +83,28 @@ def extract_ocv_curve(c20, n_points=41):
     soc = 1.0 + c20["ah"] / capacity_measured
     soc_grid = np.linspace(0.0, 1.0, n_points)
 
-    def branch(mask):
+    def branch(mask, at):
         order = np.argsort(soc[mask], kind="stable")
-        return np.interp(soc_grid, soc[mask][order], c20["v"][mask][order])
+        return np.interp(at, soc[mask][order], c20["v"][mask][order])
 
     discharge = c20["i"] < 0.0
     charge = c20["i"] > 0.0
-    v_dis = branch(discharge)
-    v_chg = branch(charge)
-    covered = soc_grid <= soc[charge].max()
-    v_grid = np.where(covered, 0.5 * (v_dis + v_chg), v_dis)
+    v_dis = branch(discharge, soc_grid)
+    v_chg = branch(charge, soc_grid)
+
+    # Half-gap at the end of the charge branch, and offset at the start of
+    # the discharge, measured from the rest that precedes it.
+    soc_end = soc[charge].max()
+    offset_end = 0.5 * (branch(charge, soc_end) - branch(discharge, soc_end))
+    first = int(np.argmax(discharge))
+    rest = np.abs(c20["i"][:first]) < 1e-3
+    soc_top = soc[:first][rest].mean()
+    offset_top = c20["v"][:first][rest][-1] - branch(discharge, soc_top)
+    offset = offset_end + (offset_top - offset_end) * (
+        (soc_grid - soc_end) / (soc_top - soc_end))
+
+    covered = soc_grid <= soc_end
+    v_grid = np.where(covered, 0.5 * (v_dis + v_chg), v_dis + offset)
     return soc_grid, v_grid, capacity_measured
 
 

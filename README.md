@@ -195,11 +195,11 @@ temperature transfer to another — they demonstrably do not.
 
 Where you get the OCV(SOC) curve from matters **more than the model structure**. In a
 controlled experiment on the same cell, the same test and the same fitted `R0`/`R1`/`C1`,
-changing only the source of the OCV curve moved RMSE by a factor of 2.5:
+changing only the source of the OCV curve moved RMSE by a factor of 2.6:
 
 | OCV curve taken from | RMSE vs. measured cell |
 |---|---|
-| A separate slow-discharge (C/20) session, recorded ~2 months earlier | 86.2 mV |
+| A separate slow-discharge (C/20) session, recorded ~2 months earlier | 88.2 mV |
 | The rest periods **inside the same pulse-test file** | **34.3 mV** |
 
 Reproduce it with `python3 validation_data/validate_ocv_provenance.py`.
@@ -252,11 +252,12 @@ is set, switches to constant voltage when the terminal voltage reaches it; charg
 the current falls below `<charge_termination_current>` (default: a tenth of the charge
 current) or the state of charge reaches 1. The charger supplies the loads first, so a robot
 that keeps working on the charger charges more slowly, or still discharges. The coulombic
-efficiency applies to the charge. Whether the constant-voltage phase is reached depends on the
-cell parameters: with the NCR18650PF parameters in `validation_data/`, whose open-circuit
-voltage is 4.145 V per cell at full charge, a 0.5C charger limited to the datasheet 4.20 V per
-cell never reaches its limit, and the charge ends at full state of charge in constant current.
-Those parameters were fitted to discharge data; a real cell reaches 4.20 V before it is full.
+efficiency applies to the charge. When the constant-voltage phase starts depends on the cell
+parameters: with the NCR18650PF parameters in `validation_data/`, whose open-circuit voltage is
+4.165 V per cell at full charge, a 0.5C charger limited to the datasheet 4.20 V per cell reaches
+its limit only at 99 % state of charge, and the charge ends at full state of charge before the
+current falls to the end-of-charge value. Those parameters were fitted to discharge data; a
+real cell reaches 4.20 V earlier in the charge.
 
 **Low-voltage cutoff.** With `<cutoff_voltage>` set, a pack whose terminal voltage falls below
 it while discharging is cut off, as a battery management system or an ESC low-voltage
@@ -420,13 +421,19 @@ outputs bit-identical to those of 1.3.0 on the same machine. Worlds that set a v
 `validate_against_panasonic18650pf.py`) sorted the discharge, rest and charge samples of that
 file together and interpolated over the mixture, so each grid point took whichever neighbouring
 sample came first; at SOC = 0 the value depended on how `np.argsort` ordered 62 tied samples,
-which changes with the numpy version and the CPU. The curve is now the average of the discharge
-and charge branches, interpolated separately (discharge branch alone above SOC 0.88, where the
-charge stops), and the result no longer depends on tie order. This affects only the
-separate-session C/20 comparisons: RMSE 87.05 → 87.54 mV (`panasonic.rmse_cross_session_mv`;
-87.1 mV in the article) and 85.74 → 86.16 mV (`panasonic.rmse_separate_session_mv`; 85.7 mV),
-provenance factor 2.50 → 2.51, worst-case error with the C/20 curve 475 → 497 mV, and in the
-C++ layer 88.6 → 91.0 mV with a C++/Python difference of 4.5 mV (2.4 mV in the article). The
+which changes with the numpy version and the CPU; the resulting curve was also not monotonic
+(4.117 V at SOC 0.85, 4.045 V at 0.90). The curve is now the average of the discharge and charge
+branches, interpolated separately. Above SOC 0.88, where the charge branch of that file ends,
+the discharge branch is shifted up by the half-gap between the branches, interpolated linearly
+from its value at the end of the charge branch (87 mV) to the offset measured at the start of
+the discharge (14 mV, the rest voltage before it minus the first discharge voltage). The curve
+is continuous and monotonic, rises to 4.165 V at SOC 1, and no longer depends on tie order. The
+OCV points of `worlds/battery_pack_6s3p_ncr18650pf.sdf` come from this curve and were updated.
+This affects only the separate-session C/20 comparisons: RMSE 87.05 → 89.56 mV
+(`panasonic.rmse_cross_session_mv`; 87.1 mV in the article) and 85.74 → 88.16 mV
+(`panasonic.rmse_separate_session_mv`; 85.7 mV), provenance factor 2.50 → 2.57, worst-case
+error with the C/20 curve 475 → 497 mV, and in the C++ layer 88.6 → 93.0 mV with a C++/Python
+difference of 4.5 mV (2.4 mV in the article). The
 headline same-session results (33.4–34.3 mV) and every other number in
 `results/paper_numbers.json` are unchanged. These figures are sensitive to the OCV value at SOC
 = 0: in the tests run for this correction, changing that single point moved them between about
