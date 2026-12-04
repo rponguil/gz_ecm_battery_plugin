@@ -9,7 +9,9 @@
     ocv_point             -> validation_data/results/fitted_ocv_curve.csv
   Pack limits come from the cell datasheet: charge CC-CV to 4.20 V per cell at
   0.5C (1.365 A) with a 55 mA end-of-charge current; discharge cut-off 2.5 V
-  per cell.
+  per cell. With these cell parameters and no load, the charge reaches full
+  state of charge before the 25.2 V limit, so it ends in constant current (README, section
+  "Packs, charging, cutoff and load input").
 
   The constant <power_load> is illustrative. For a flight profile, publish the
   demanded power on the power-load topic:

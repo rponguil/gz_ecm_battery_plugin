@@ -252,15 +252,21 @@ is set, switches to constant voltage when the terminal voltage reaches it; charg
 the current falls below `<charge_termination_current>` (default: a tenth of the charge
 current) or the state of charge reaches 1. The charger supplies the loads first, so a robot
 that keeps working on the charger charges more slowly, or still discharges. The coulombic
-efficiency applies to the charge.
+efficiency applies to the charge. Whether the constant-voltage phase is reached depends on the
+cell parameters: with the NCR18650PF parameters in `validation_data/`, whose open-circuit
+voltage is 4.145 V per cell at full charge, a 0.5C charger limited to the datasheet 4.20 V per
+cell never reaches its limit, and the charge ends at full state of charge in constant current.
+Those parameters were fitted to discharge data; a real cell reaches 4.20 V before it is full.
 
 **Low-voltage cutoff.** With `<cutoff_voltage>` set, a pack whose terminal voltage falls below
 it while discharging is cut off, as a battery management system or an ESC low-voltage
 protection would do: it stops delivering current until a charger is connected. Gazebo's
-Physics, Sensors and Thruster systems stop a model's joints, sensors and thrusters when its
-`BatterySoC` component is at or below zero; the plugin reports 0 there while cut off, while the
-`BatteryState` message keeps the true state of charge. Without a cutoff the same happens when
-the state of charge reaches zero.
+Physics, Sensors and Thruster systems act on a model whose `BatterySoC` component is at or below
+zero; the plugin reports 0 there while cut off, while the `BatteryState` message keeps the true
+state of charge (and the status `DISCHARGING`, with zero current). Without a cutoff the same
+happens when the state of charge reaches zero. Physics stops driving the model's joints: it
+applies no force and ignores their commands, but does not brake them, so a model whose joints
+have no damping or friction keeps moving on its momentum.
 
 **Load input.** The load is the sum of `<power_load>`, the `BatteryPowerLoad` components that
 other systems attach to the battery, and the last value received on the power-load topic
